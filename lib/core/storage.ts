@@ -74,10 +74,21 @@ class LocalStorage {
   }
 
   getVisitorId(): string | null {
-    const passport = this.getPassport();
-    if (!passport) return null;
+    const id = this.passportClaims()?.id;
+    return typeof id === "string" ? id : null;
+  }
 
-    const payload = passport.split(".")[1];
+  // The edge mints a new visitor for a passport past its exp, as it does for
+  // none. A passport whose exp cannot be read counts as unexpired.
+  hasUnexpiredPassport(): boolean {
+    if (!this.getPassport()) return false;
+
+    const exp = this.passportClaims()?.exp;
+    return typeof exp !== "number" || exp * 1000 > Date.now();
+  }
+
+  private passportClaims(): { id?: unknown; exp?: unknown } | null {
+    const payload = this.getPassport()?.split(".")[1];
     if (!payload) return null;
 
     try {
@@ -86,8 +97,7 @@ class LocalStorage {
         .replace(/-/g, "+")
         .replace(/_/g, "/")
         .padEnd(payload.length + ((4 - (payload.length % 4)) % 4), "=");
-      const claims = JSON.parse(atob(b64));
-      return typeof claims?.id === "string" ? claims.id : null;
+      return JSON.parse(atob(b64));
     } catch {
       return null;
     }

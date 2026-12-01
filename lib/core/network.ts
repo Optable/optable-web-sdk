@@ -120,9 +120,9 @@ const NON_MINTING_PATHS = new Set(["/v1beta1/contextual", "/v1/resolve"]);
 
 type Mint = { settled: Promise<void>; expires: number };
 
-// The edge mints a visitor for every request that arrives without a passport.
-// While none is stored, one request per passport storage key goes out alone
-// and the rest wait to send the passport it stores.
+// The edge mints a visitor for every request that arrives without an unexpired
+// passport. While none is stored, one request per passport storage key goes out
+// alone and the rest wait to send the passport it stores.
 const minting = new Map<string, Mint>();
 // Mints answered without a passport, as "<storage key> <pathname>": the same
 // request leading again would hold the others back for nothing.
@@ -136,7 +136,7 @@ function mintKey(config: ResolvedConfig): string | undefined {
   }
 
   const ls = new LocalStorage(config);
-  return ls.getPassport() ? undefined : ls.passportKey();
+  return ls.hasUnexpiredPassport() ? undefined : ls.passportKey();
 }
 
 function canMint(key: string, pathname: string): boolean {
@@ -162,7 +162,7 @@ async function leadMint<T>(
     const current = minting.get(key);
     if (!passport) {
       unminted.add(`${key} ${pathname}`);
-    } else if (current === mint || (!current && !ls.getPassport())) {
+    } else if (current === mint || (!current && !ls.hasUnexpiredPassport())) {
       // Once taken over, a mint leaves storing the passport to its successor.
       ls.setPassport(passport);
     }
@@ -177,6 +177,8 @@ async function leadMint<T>(
 
 async function fetch<T>(path: string, config: ResolvedConfig, init?: RequestInit): Promise<T> {
   const pathname = path.split("?")[0];
+  // A call waits out one stalled mint and the takeover that follows, no longer.
+  const deadline = Date.now() + 2 * MINT_WAIT_MS;
 
   for (let key = mintKey(config); key; key = mintKey(config)) {
     const mint = minting.get(key);
@@ -188,8 +190,13 @@ async function fetch<T>(path: string, config: ResolvedConfig, init?: RequestInit
       return leadMint(key, pathname, config, () => send<T>(path, config, init));
     }
 
+    const wait = Math.min(remaining, deadline - Date.now());
+    if (wait <= 0) {
+      break;
+    }
+
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([mint.settled, new Promise((resolve) => (timer = setTimeout(resolve, remaining)))]);
+    await Promise.race([mint.settled, new Promise((resolve) => (timer = setTimeout(resolve, wait)))]);
     clearTimeout(timer);
   }
 
