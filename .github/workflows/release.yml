@@ -211,6 +211,7 @@ jobs:
   slack-notification:
     needs: [tests-prettier, build, deploy-sdk-to-npm, define-gcs-versions-to-update, deploy-sdk-to-gcs, deploy-demo]
     runs-on: ubuntu-22.04
+    environment: release
     if: ${{ failure() }}
     steps:
       - name: Post to Slack
