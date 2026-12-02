@@ -30,6 +30,7 @@ import {
   ContextualEntity,
   ContextualEntitiesOf,
   ContextualMaxRiskLevel,
+  ContextualPrebidORTB2,
   ContextualRiskTier,
   ContextualSegments,
   ContextualSegmentsResponse,
@@ -252,6 +253,11 @@ class OptableSDK {
     options?: ContextualTargetingKeyValuesOptions
   ): ContextualTargetingKeyValues {
     return ContextualTargetingKeyValues(this.contextualResponse, taxonomyKeys, options);
+  }
+
+  // The ORTB2 site fragment the Prebid RTD module merges for the cached ctxSegments() response.
+  ctxPrebidORTB2(): ContextualPrebidORTB2 {
+    return ContextualPrebidORTB2(this.contextualResponse);
   }
 
   // Brand-safety classifications from the cached ctxSegments() response. Check

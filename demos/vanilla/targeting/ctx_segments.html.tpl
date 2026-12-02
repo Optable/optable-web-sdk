@@ -140,6 +140,10 @@
                 <a href="#gam-targeting-key-values">GAM targeting key-values</a>
                 <span class="toc-note">Turn the cached response into ad-server key-values with <code>ctxTargetingKeyValues()</code>.</span>
               </li>
+              <li>
+                <a href="#prebid-site-data">Prebid site data</a>
+                <span class="toc-note">What the Prebid RTD module adds to every bid request, via <code>ctxPrebidORTB2()</code>.</span>
+              </li>
             </ul>
           </nav>
         </div>
@@ -602,6 +606,24 @@ loadGAM(optable.instance.ctxTargetingKeyValues(undefined, { entityKey: "" }));</
       </div>
 
       <div class="row">
+        <div class="twelve column">
+          <h5 id="prebid-site-data">Prebid site data</h5>
+          <p>
+            With <code>enableContextual</code> on, the Prebid RTD module merges this fragment from the cached
+            <code>ctxSegments()</code> response into <code>ortb2Fragments.global.site</code>, so every bidder in the
+            auction receives it. Categories become <code>site.content.data</code> segments named
+            <code>optable.co</code>, under the AdCOM <code>segtax</code> of their taxonomy (<code>6</code> for
+            <code>iab_ct_2_2</code>, <code>9</code> for <code>iab_ct_3_1</code>; other taxonomies are dropped).
+            Keywords are appended to <code>site.content.keywords</code> by prominence. The module keeps the
+            publisher's own site data; see the
+            <a href="https://github.com/Optable/optable-web-sdk/blob/master/lib/core/prebid/rtd.md#contextual-data">RTD module docs</a>.
+          </p>
+          <pre><code>var ortb2 = optable.instance.ctxPrebidORTB2();</code></pre>
+          <div class="twelve column code-result" id="prebid-result">—</div>
+        </div>
+      </div>
+
+      <div class="row">
         <div class="twelve column" style="font-size: 0.8rem; padding: 10px;">
           <center>
             <a href="https://www.optable.co/">Home</a> | <a href="https://www.optable.co/company/contact">Contact</a> |
@@ -820,12 +842,14 @@ loadGAM(optable.instance.ctxTargetingKeyValues(undefined, { entityKey: "" }));</
         var result = document.getElementById("result");
         var rendered = document.getElementById("rendered");
         var kv = document.getElementById("kv-result");
+        var prebid = document.getElementById("prebid-result");
         var url = document.getElementById("ctx-url").value.trim();
         var resolvedUrl = url || window.location.href;
 
         result.textContent = "Calling ctxSegments(" + JSON.stringify(resolvedUrl) + ") ...";
         rendered.innerHTML = "";
         kv.textContent = "—";
+        prebid.textContent = "—";
 
         // Passing undefined makes the SDK default to window.location.href.
         optable.instance
@@ -836,11 +860,13 @@ loadGAM(optable.instance.ctxTargetingKeyValues(undefined, { entityKey: "" }));</
             // ctxSegments() caches the response on the instance, so the GAM key-values
             // are now available synchronously via ctxTargetingKeyValues().
             kv.textContent = JSON.stringify(optable.instance.ctxTargetingKeyValues(), null, 2);
+            prebid.textContent = JSON.stringify(optable.instance.ctxPrebidORTB2(), null, 2);
           })
           .catch(function (err) {
             result.textContent = "Error: " + err.message;
             rendered.innerHTML = "";
             kv.textContent = "—";
+            prebid.textContent = "—";
           });
       });
     </script>

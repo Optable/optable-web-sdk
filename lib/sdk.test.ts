@@ -558,6 +558,35 @@ describe("behavior testing of", () => {
     expect(sdk.ctxSegmentsFromCache(window.location.href)).toBe(result);
   });
 
+  test("ctxPrebidORTB2 builds the site fragment from the cached ctxSegments response", async () => {
+    server.use(
+      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+        return HttpResponse.json(
+          {
+            classifications: {
+              categories: [{ id: "483", name: "Sports", score: 0.9, taxonomy: "iab_ct_2_2" }],
+              keywords: [{ keyword: "tennis", prominence: 1 }],
+            },
+          },
+          { status: 200 }
+        );
+      })
+    );
+    const sdk = new OptableSDK({ ...defaultConfig });
+    await sdk.ctxSegments("https://example.com/article");
+
+    expect(sdk.ctxPrebidORTB2().site.content).toEqual({
+      data: [{ name: "optable.co", ext: { segtax: 6 }, segment: [{ id: "483" }] }],
+      keywords: "tennis",
+    });
+  });
+
+  test("ctxPrebidORTB2 returns no data before ctxSegments has been called", () => {
+    const sdk = new OptableSDK({ ...defaultConfig });
+
+    expect(sdk.ctxPrebidORTB2().site.content).toEqual({ data: [] });
+  });
+
   test("ctxSegments returns an empty categories array when the server returns one", async () => {
     server.use(
       http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {

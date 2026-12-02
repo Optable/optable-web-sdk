@@ -543,6 +543,8 @@ type ContextualSegmentsResponse = {
 
 Each successful call to `ctxSegments()` caches its response on the SDK instance (calling it again refreshes the cache; a failed call leaves the previous response in place), readable with `ctxSegmentsFromCache()`. Pass a URL, `ctxSegmentsFromCache(window.location.href)`, to get `null` when the cached response was for another page. `resetContext()` clears the cache. When `initContextual: true`, the SDK calls `ctxSegments()` for you during initialization, so the cache is populated automatically.
 
+`ctxPrebidORTB2()` returns the ORTB2 `site` fragment the [Prebid RTD module](lib/core/prebid/rtd.md#contextual-data) merges into auctions for the cached response, to inspect what bidders receive.
+
 #### Brand safety
 
 `ctxBrandSafety()` reads the brand-safety classifications off the cached `ctxSegments()` response, as `{ assessed, categories }`. The categories and the risk tiers follow the [Brand Safety Floor + Suitability Framework](https://www.brandsafetyinstitute.com/resources/frameworks/brand-safety-floor-suitability), which is where the category list and the term `floor` come from.

@@ -34,6 +34,26 @@ Off by default: the wrapper turns it on with an `enableContextual` callback, eva
 
 Brand safety, sentiment, emotions and entities are not served to bidders yet.
 
+### What bidders receive
+
+For a page classified under both IAB taxonomies, with no publisher site data, every bid request in the auction carries:
+
+```json
+{
+  "site": {
+    "content": {
+      "data": [
+        { "name": "optable.co", "ext": { "segtax": 6 }, "segment": [{ "id": "483" }, { "id": "596" }] },
+        { "name": "optable.co", "ext": { "segtax": 9 }, "segment": [{ "id": "483" }] }
+      ],
+      "keywords": "tennis,Wimbledon,grass court"
+    }
+  }
+}
+```
+
+Find the entries in bid logs by `site.content.data[].name == "optable.co"`. Their absence does not mark a control auction: a page that was not classified, or whose response was not cached yet, carries none either. Record the `enableContextual` decision yourself to tell test from control.
+
 `segtax` follows AdCOM's category taxonomy list: `6` for `iab_ct_2_2`, `9` for `iab_ct_3_1`. Categories of any other taxonomy are dropped. The merge keeps the publisher's own entries: it replaces only `optable.co` data entries and leaves the publisher's keywords untouched apart from trailing separators, appending to `keywords` only ours it lacks, ignoring case and surrounding spaces (and to `kwarray` too when the publisher set it, so adapters reading either field see them). Keywords keep their case and length; commas inside a keyword become spaces and whitespace is collapsed. Unlike the GAM `ctx_kw` values, they are not lowercased, stripped of GAM-reserved characters, truncated, or capped at 10.
 
 ## Options
