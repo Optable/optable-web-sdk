@@ -115,7 +115,8 @@ async function send<T>(path: string, config: ResolvedConfig, init?: RequestInit)
 // How long a mint holds the others back before the next request takes it over.
 const MINT_WAIT_MS = 2000;
 
-// The edge answers these without a passport, so they never lead a mint.
+// The edge answers these without a passport, and a visitor just minted changes
+// nothing in the answer, so they neither lead a mint nor wait for one.
 const NON_MINTING_PATHS = new Set(["/v1beta1/contextual", "/v1/resolve"]);
 
 type Mint = { settled: Promise<void>; expires: number };
@@ -129,18 +130,14 @@ const minting = new Map<string, Mint>();
 const unminted = new Set<string>();
 
 // The storage key a request sent now would be minted a passport under, if any.
-function mintKey(config: ResolvedConfig): string | undefined {
+function mintKey(config: ResolvedConfig, pathname: string): string | undefined {
   // Cookie mode sends no passport, and without device access none is stored.
-  if (config.cookies || !config.consent.deviceAccess) {
+  if (config.cookies || !config.consent.deviceAccess || NON_MINTING_PATHS.has(pathname)) {
     return undefined;
   }
 
   const ls = new LocalStorage(config);
   return ls.hasUnexpiredPassport() ? undefined : ls.passportKey();
-}
-
-function canMint(key: string, pathname: string): boolean {
-  return !NON_MINTING_PATHS.has(pathname) && !unminted.has(`${key} ${pathname}`);
 }
 
 async function leadMint<T>(
@@ -180,11 +177,11 @@ async function fetch<T>(path: string, config: ResolvedConfig, init?: RequestInit
   // A call waits out one stalled mint and the takeover that follows, no longer.
   const deadline = Date.now() + 2 * MINT_WAIT_MS;
 
-  for (let key = mintKey(config); key; key = mintKey(config)) {
+  for (let key = mintKey(config, pathname); key; key = mintKey(config, pathname)) {
     const mint = minting.get(key);
     const remaining = mint ? mint.expires - Date.now() : 0;
     if (!mint || remaining <= 0) {
-      if (!canMint(key, pathname)) {
+      if (unminted.has(`${key} ${pathname}`)) {
         break;
       }
       return leadMint(key, pathname, config, () => send<T>(path, config, init));
