@@ -115,10 +115,8 @@ function installFrameProxy() {
       }
 
       if (typeof cmpCallbacks[payload.callId] === "function") {
-        // Call the callback
+        // A listener gets every later event on the same callId, so the callback stays registered
         cmpCallbacks[payload.callId](payload.returnValue, payload.success);
-        // Remove the callback
-        delete cmpCallbacks[payload.callId];
       }
     },
     false
