@@ -473,14 +473,21 @@ describe("behavior testing of", () => {
     const fetchSpy = jest.spyOn(window, "fetch");
     const sdk = new OptableSDK({ ...defaultConfig });
 
+    await sdk.ctxSegments("https://example.com/some/page?a=1&b=2");
+    const request = fetchSpy.mock.lastCall?.[0] as Request;
+    const url = new URL(request.url);
+    expect(request.method).toBe("GET");
+    expect(url.pathname).toBe("/v1beta1/contextual");
+    expect(url.searchParams.get("url")).toBe("https://example.com/some/page?a=1&b=2");
+  });
+
+  test("ctxSegments sends no request headers so the browser skips the CORS preflight", async () => {
+    const fetchSpy = jest.spyOn(window, "fetch");
+    const sdk = new OptableSDK({ ...defaultConfig });
+
     await sdk.ctxSegments("https://example.com/some/page");
-    expect(fetchSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        method: "POST",
-        _bodyText: '{"url":"https://example.com/some/page"}',
-        url: expect.stringContaining("v1beta1/contextual"),
-      })
-    );
+    const request = fetchSpy.mock.lastCall?.[0] as Request;
+    expect([...request.headers.keys()]).toEqual([]);
   });
 
   test("ctxSegments defaults to window.location.href when no url is provided", async () => {
@@ -488,18 +495,13 @@ describe("behavior testing of", () => {
     const sdk = new OptableSDK({ ...defaultConfig });
 
     await sdk.ctxSegments();
-    expect(fetchSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        method: "POST",
-        _bodyText: JSON.stringify({ url: window.location.href }),
-        url: expect.stringContaining("v1beta1/contextual"),
-      })
-    );
+    const request = fetchSpy.mock.lastCall?.[0] as Request;
+    expect(new URL(request.url).searchParams.get("url")).toBe(window.location.href);
   });
 
   test("ctxSegments returns the parsed classifications response", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(
           {
             classifications: {
@@ -523,7 +525,7 @@ describe("behavior testing of", () => {
 
   test("ctxSegments returns an empty categories array when the server returns one", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [] } }, { status: 200 });
       })
     );
@@ -538,7 +540,7 @@ describe("behavior testing of", () => {
 
   test("ctxSegments passes through a response missing the classifications key", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({}, { status: 200 });
       })
     );
@@ -553,7 +555,7 @@ describe("behavior testing of", () => {
 
   test("ctxSegments passes through classifications missing the categories key", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: {} }, { status: 200 });
       })
     );
@@ -568,7 +570,7 @@ describe("behavior testing of", () => {
 
   test("ctxBrandSafety reads the brand-safety group cached by ctxSegments", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(
           {
             classifications: {
@@ -606,7 +608,7 @@ describe("behavior testing of", () => {
 
   test("ctxSentiment reads the sentiment cached by ctxSegments", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(
           {
             classifications: {
@@ -631,7 +633,7 @@ describe("behavior testing of", () => {
 
   test("ctxSentiment reports scored false when the DCN serves no sentiment", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [], keywords: [] } }, { status: 200 });
       })
     );
@@ -651,7 +653,7 @@ describe("behavior testing of", () => {
       { id: "sadness", name: "Sadness", score: 0.7 },
     ];
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [], keywords: [], emotions } }, { status: 200 });
       })
     );
@@ -667,7 +669,7 @@ describe("behavior testing of", () => {
 
   test("ctxEmotions returns an empty list when the DCN serves no emotions", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [], keywords: [] } }, { status: 200 });
       })
     );
@@ -687,7 +689,7 @@ describe("behavior testing of", () => {
       { name: "Los Angeles Lakers", kind: "organization", score: 0.8 },
     ];
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [], keywords: [], entities } }, { status: 200 });
       })
     );
@@ -703,7 +705,7 @@ describe("behavior testing of", () => {
 
   test("ctxEntities returns an empty list when the DCN serves no entities", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [], keywords: [] } }, { status: 200 });
       })
     );
@@ -721,7 +723,7 @@ describe("behavior testing of", () => {
   // same answer it already gives for a node that does not run the classifier.
   test("ctxBrandSafety reports nothing known when the DCN serves no brand safety", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json({ classifications: { categories: [], keywords: [] } }, { status: 200 });
       })
     );
@@ -745,7 +747,7 @@ describe("behavior testing of", () => {
 
   test("ctxSegments passes through categories spanning multiple taxonomies", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(
           {
             classifications: {
@@ -771,7 +773,7 @@ describe("behavior testing of", () => {
 
   test("ctxSegments passes through categories missing required fields", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(
           {
             classifications: {
@@ -841,7 +843,7 @@ describe("behavior testing of", () => {
 
   test("ctxSegments caches the response and ctxTargetingKeyValues derives GAM key-values (default keys)", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(singleTaxonomyContextual, { status: 200 });
       })
     );
@@ -858,7 +860,7 @@ describe("behavior testing of", () => {
 
   test("ctxTargetingKeyValues renames taxonomy keys when a map is provided", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(singleTaxonomyContextual, { status: 200 });
       })
     );
@@ -874,7 +876,7 @@ describe("behavior testing of", () => {
 
   test("ctxTargetingKeyValues filters out taxonomies absent from the provided map", async () => {
     server.use(
-      http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
+      http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async () => {
         return HttpResponse.json(
           {
             classifications: {
@@ -913,7 +915,7 @@ describe("behavior testing of", () => {
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "POST",
+          method: "GET",
           url: expect.stringContaining("v1beta1/contextual"),
         })
       );
@@ -928,7 +930,7 @@ describe("behavior testing of", () => {
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "POST",
+          method: "GET",
           url: expect.stringContaining("v1beta1/contextual"),
         })
       );
@@ -941,6 +943,30 @@ describe("behavior testing of", () => {
         })
       );
     });
+  });
+
+  test("config has initContextual true then the contextual request does not wait for /config", async () => {
+    let releaseConfig = () => {};
+    const configGate = new Promise<void>((resolve) => (releaseConfig = resolve));
+    server.use(
+      http.get(`${TEST_BASE_URL}/config`, async () => {
+        await configGate;
+        return HttpResponse.json({ passport: "PASSPORT" }, { status: 200 });
+      })
+    );
+    const fetchSpy = jest.spyOn(window, "fetch");
+
+    new OptableSDK({ ...defaultConfig, initContextual: true });
+
+    try {
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ method: "GET", url: expect.stringContaining("v1beta1/contextual") })
+        );
+      });
+    } finally {
+      releaseConfig();
+    }
   });
 
   test("config has initTargeting true then constructor sends a targeting request", async () => {
