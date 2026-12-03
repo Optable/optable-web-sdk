@@ -26,8 +26,8 @@ const sourcesOf = (eids: any[]): string[] => [...new Set(eids.map((e) => e.sourc
 
 // Edge's label wins when edge held the visitor in or out. Otherwise the
 // bundle's holdout decided, so its "test" wins over edge's split test label.
-const splitTestLabel = (clientLabel?: string, edgeLabel?: string, serverHoldout?: boolean): string | undefined =>
-  serverHoldout || clientLabel !== "test" ? edgeLabel || clientLabel : clientLabel;
+const splitTestLabel = (clientLabel?: string, edgeLabel?: string, holdoutApplied?: boolean): string | undefined =>
+  holdoutApplied || clientLabel !== "test" ? edgeLabel || clientLabel : clientLabel;
 
 declare global {
   interface Window {
@@ -502,7 +502,7 @@ class OptablePrebidAnalytics {
     const timeoutBids = this.auctions.get(auctionId)?.timeoutBids || [];
     const cachedTargeting = this.optableInstance.targetingFromCache?.();
     const edgeLabel = cachedTargeting?.split_test_assignment;
-    const serverHoldout = cachedTargeting?.server_holdout;
+    const holdoutApplied = cachedTargeting?.holdout_applied;
 
     const oMatchersSet = new Set();
     const oSourcesSet = new Set();
@@ -566,7 +566,7 @@ class OptablePrebidAnalytics {
             splitTestAssignment: splitTestLabel(
               b.ortb2Imp?.ext?.optable?.splitTestAssignment,
               edgeLabel,
-              serverHoldout
+              holdoutApplied
             ),
             status: STATUS.REQUESTED,
           })
@@ -628,7 +628,7 @@ class OptablePrebidAnalytics {
           Object.assign(bid, getBidMeta(bidReceived));
           const receivedSplitTest = bidReceived.ortb2Imp?.ext?.optable?.splitTestAssignment;
           if (receivedSplitTest !== undefined) {
-            bid.splitTestAssignment = splitTestLabel(receivedSplitTest, edgeLabel, serverHoldout);
+            bid.splitTestAssignment = splitTestLabel(receivedSplitTest, edgeLabel, holdoutApplied);
           }
           if (request.status === STATUS.REQUESTED) request.status = STATUS.RECEIVED;
         }

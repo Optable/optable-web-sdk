@@ -2792,10 +2792,10 @@ describe("OptablePrebidAnalytics", () => {
     });
 
     it("takes edge's cached label over the client's, except the client holdout's test", async () => {
-      const withEdgeLabel = (label: string, serverHoldout = false) =>
+      const withEdgeLabel = (label: string, holdoutApplied = false) =>
         new OptablePrebidAnalytics({
           ...mockOptableInstance,
-          targetingFromCache: () => ({ split_test_assignment: label, server_holdout: serverHoldout }),
+          targetingFromCache: () => ({ split_test_assignment: label, holdout_applied: holdoutApplied }),
         } as any);
 
       const edge = await withEdgeLabel("wip-test").toWitness(makeAuction("auction-edge", "production"), []);

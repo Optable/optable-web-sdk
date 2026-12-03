@@ -43,7 +43,7 @@ type TargetingResponse = {
   // Split test Assignment
   split_test_assignment?: string;
   // Edge held the visitor in or out, so the bundle must not hold out a second share.
-  server_holdout?: boolean;
+  holdout_applied?: boolean;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
@@ -105,8 +105,8 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
       abTest?.matcher_override?.length
     );
     // Carrying cached EIDs forward would enrich a visitor edge held out.
-    const serverHeldOut = !!response.server_holdout && response.split_test_assignment === "test";
-    if (response.server_holdout && hasClientSplitTest()) {
+    const edgeHeldOut = !!response.holdout_applied && response.split_test_assignment === "test";
+    if (response.holdout_applied && hasClientSplitTest()) {
       consoleLog(
         "Optable:",
         "warn",
@@ -114,7 +114,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
       );
     }
     const stored = ls.setTargeting(response, {
-      merge: !armRestrictedResolution && !serverHeldOut,
+      merge: !armRestrictedResolution && !edgeHeldOut,
       requestIds: [...req.ids, ...(req.hids ?? [])],
     });
 

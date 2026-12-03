@@ -168,7 +168,10 @@ describe("buildRTD - isControlGroup", () => {
   });
 
   it("is ignored when edge held the visitor in or out", async () => {
-    localStorage.setItem("OPTABLE_RESOLVED", JSON.stringify({ ortb2: { user: { eids: EIDS } }, server_holdout: true }));
+    localStorage.setItem(
+      "OPTABLE_RESOLVED",
+      JSON.stringify({ ortb2: { user: { eids: EIDS } }, holdout_applied: true })
+    );
     const req = bidsConfig();
 
     await buildRTD({ isControlGroup: () => true }).handleRtd(req);
