@@ -295,10 +295,6 @@ function onTCFChange(cb: (_: tcf.cmpapi.TCData) => void): void {
     if (!success) {
       return;
     }
-    const ready = data.eventStatus === "tcloaded" || data.eventStatus === "useractioncomplete";
-    if (!ready) {
-      return;
-    }
     cb(data);
   });
 }
