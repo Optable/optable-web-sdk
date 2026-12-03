@@ -58,9 +58,25 @@ jobs:
         run: |
           echo "SDK versions: $SDK_VERSIONS"
 
-  deploy-sdk-to-npm:
-    needs: [build, define-gcs-versions-to-update]
+  tag-on-master:
     runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Refuse to release a commit that is not on master
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on master. Tag a merged commit."
+            exit 1
+          fi
+
+  deploy-sdk-to-npm:
+    needs: [tag-on-master, build, define-gcs-versions-to-update]
+    runs-on: ubuntu-22.04
+    environment: release
     permissions:
       id-token: write
       contents: read
@@ -104,6 +120,7 @@ jobs:
       matrix:
         sdk-version: ${{ fromJSON(needs.define-gcs-versions-to-update.outputs.sdk-versions) }}
     runs-on: ubuntu-22.04
+    environment: release
     permissions:
       contents: read
       id-token: write
@@ -131,6 +148,7 @@ jobs:
 
   deploy-demo:
     needs: [deploy-sdk-to-npm]
+    environment: release
     permissions:
       contents: "read"
       id-token: "write"
@@ -193,6 +211,7 @@ jobs:
   slack-notification:
     needs: [tests-prettier, build, deploy-sdk-to-npm, define-gcs-versions-to-update, deploy-sdk-to-gcs, deploy-demo]
     runs-on: ubuntu-22.04
+    environment: release
     if: ${{ failure() }}
     steps:
       - name: Post to Slack
