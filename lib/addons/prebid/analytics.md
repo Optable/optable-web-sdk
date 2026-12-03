@@ -44,7 +44,8 @@ edge returned on the last targeting call (cached with the targeting response), s
 edge's label, whatever its value, is reported without `setupAB`. The bid's
 `ortb2Imp.ext.optable.splitTestAssignment`, which the
 [`setupAB` addon](../abTestAssignment.md) stamps, is used when edge sent no label,
-and always when it is `test`: that value is reserved for the client holdout.
+and when it is `test` unless edge reported `server_holdout`: then edge held the
+visitor in or out itself, and its label always wins.
 
 ### Passing an explicit Prebid instance
 

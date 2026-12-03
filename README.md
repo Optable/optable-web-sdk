@@ -1270,7 +1270,7 @@ For bidder adapters that do not support SDA, but that do support targeting priva
 
 ### RTD module
 
-`buildRTD()` builds the config behind the Optable RTD provider, which merges cached EIDs into the auction's `ortb2Fragments` with per-source bidder routing and merge strategies. With `waitForTargeting: true` it waits — bounded by Prebid's `auctionDelay` — for the targeting response when the cache has no EIDs yet, and an `isControlGroup` callback gates serving for split tests:
+`buildRTD()` builds the config behind the Optable RTD provider, which merges cached EIDs into the auction's `ortb2Fragments` with per-source bidder routing and merge strategies. With `waitForTargeting: true` it waits — bounded by Prebid's `auctionDelay` — for the targeting response when the cache has no EIDs yet, and an `isControlGroup` callback gates serving for split tests. The callback is skipped when the targeting response reports `server_holdout`, since edge already held the visitor in or out:
 
 ```typescript
 import { buildRTD } from "@optable/web-sdk/lib/dist/core/prebid/rtd";

@@ -167,6 +167,15 @@ describe("buildRTD - isControlGroup", () => {
     expect(globalEids(req)).toHaveLength(0);
   });
 
+  it("is ignored when edge held the visitor in or out", async () => {
+    localStorage.setItem("OPTABLE_RESOLVED", JSON.stringify({ ortb2: { user: { eids: EIDS } }, server_holdout: true }));
+    const req = bidsConfig();
+
+    await buildRTD({ isControlGroup: () => true }).handleRtd(req);
+
+    expect(globalEids(req)).toHaveLength(1);
+  });
+
   it("is re-evaluated per auction", async () => {
     seedCache(EIDS);
     let control = true;

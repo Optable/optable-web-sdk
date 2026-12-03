@@ -24,9 +24,10 @@ const COMPETITOR_EIDS: Record<string, (e: any) => boolean> = {
 };
 const sourcesOf = (eids: any[]): string[] => [...new Set(eids.map((e) => e.source).filter(Boolean))] as string[];
 
-// "test" is reserved for the client holdout; any other edge label wins.
-const splitTestLabel = (clientLabel?: string, edgeLabel?: string): string | undefined =>
-  clientLabel === "test" ? clientLabel : edgeLabel || clientLabel;
+// Edge's label wins when edge held the visitor in or out. Otherwise the
+// bundle's holdout decided, so its "test" wins over edge's split test label.
+const splitTestLabel = (clientLabel?: string, edgeLabel?: string, serverHoldout?: boolean): string | undefined =>
+  serverHoldout || clientLabel !== "test" ? edgeLabel || clientLabel : clientLabel;
 
 declare global {
   interface Window {
@@ -499,7 +500,9 @@ class OptablePrebidAnalytics {
   async toWitness(auctionEndEvent: any, bidWonEvents: any[], missed = false): Promise<Record<string, any>> {
     const { auctionId, bidderRequests = [], bidsReceived = [], noBids = [] } = auctionEndEvent;
     const timeoutBids = this.auctions.get(auctionId)?.timeoutBids || [];
-    const edgeLabel = this.optableInstance.targetingFromCache?.()?.split_test_assignment;
+    const cachedTargeting = this.optableInstance.targetingFromCache?.();
+    const edgeLabel = cachedTargeting?.split_test_assignment;
+    const serverHoldout = cachedTargeting?.server_holdout;
 
     const oMatchersSet = new Set();
     const oSourcesSet = new Set();
@@ -560,7 +563,11 @@ class OptablePrebidAnalytics {
             transactionId: b.transactionId,
             src: b.src,
             floorMin: b.floorData?.floorMin,
-            splitTestAssignment: splitTestLabel(b.ortb2Imp?.ext?.optable?.splitTestAssignment, edgeLabel),
+            splitTestAssignment: splitTestLabel(
+              b.ortb2Imp?.ext?.optable?.splitTestAssignment,
+              edgeLabel,
+              serverHoldout
+            ),
             status: STATUS.REQUESTED,
           })
         ),
@@ -621,7 +628,7 @@ class OptablePrebidAnalytics {
           Object.assign(bid, getBidMeta(bidReceived));
           const receivedSplitTest = bidReceived.ortb2Imp?.ext?.optable?.splitTestAssignment;
           if (receivedSplitTest !== undefined) {
-            bid.splitTestAssignment = splitTestLabel(receivedSplitTest, edgeLabel);
+            bid.splitTestAssignment = splitTestLabel(receivedSplitTest, edgeLabel, serverHoldout);
           }
           if (request.status === STATUS.REQUESTED) request.status = STATUS.RECEIVED;
         }

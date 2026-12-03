@@ -7,7 +7,7 @@ import * as ortb2 from "iab-openrtb/v26";
 import * as adcom from "iab-adcom";
 import { sendTargetingUpdateEvent } from "../core/events/cache-refresh";
 import { flagEnabled } from "../core/flags";
-import { debugLog } from "../core/log";
+import { consoleLog, debugLog } from "../core/log";
 
 type Identifier = {
   id: string;
@@ -42,9 +42,20 @@ type TargetingResponse = {
   ab_test_id?: string;
   // Split test Assignment
   split_test_assignment?: string;
+  // Edge held the visitor in or out, so the bundle must not hold out a second share.
+  server_holdout?: boolean;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
+
+// setupAB's default storage key, present once a bundle has run its own split.
+function hasClientSplitTest(): boolean {
+  try {
+    return localStorage.getItem("OPTABLE_SPLIT_TEST") !== null;
+  } catch {
+    return false;
+  }
+}
 
 async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise<TargetingResponse> {
   const searchParams = new URLSearchParams();
@@ -93,8 +104,17 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
       abTest?.skipResolvers?.length ||
       abTest?.matcher_override?.length
     );
+    // Carrying cached EIDs forward would enrich a visitor edge held out.
+    const serverHeldOut = !!response.server_holdout && response.split_test_assignment === "test";
+    if (response.server_holdout && hasClientSplitTest()) {
+      consoleLog(
+        "Optable:",
+        "warn",
+        "edge holds visitors out, but this bundle still runs setupAB; rebuild it without the split test"
+      );
+    }
     const stored = ls.setTargeting(response, {
-      merge: !armRestrictedResolution,
+      merge: !armRestrictedResolution && !serverHeldOut,
       requestIds: [...req.ids, ...(req.hids ?? [])],
     });
 

@@ -39,6 +39,7 @@ interface TargetingData {
       eids?: EID[];
     };
   };
+  server_holdout?: boolean;
 }
 
 interface ReqBidsConfigObj {
@@ -408,11 +409,13 @@ function buildRTD(options: RTDOptions = {}): RTDConfig {
     waitForTargeting: options.waitForTargeting ?? false,
     isControlGroup: options.isControlGroup ?? (() => false),
     async handleRtd(reqBidsConfigObj: ReqBidsConfigObj, optableExtraData?: any, mergeFn?: any): Promise<void | null> {
-      if (this.isControlGroup()) {
+      const targetingData = options.targetingData ?? (await readTargetingData(this));
+      // Edge already held the visitor in or out, and a held-out response has
+      // no EIDs; the bundle's own holdout would take a second share.
+      if (!targetingData.server_holdout && this.isControlGroup()) {
         this.log("info", "Control group - serving no EIDs");
         return null;
       }
-      const targetingData = options.targetingData ?? (await readTargetingData(this));
       try {
         return handleRtd(this, reqBidsConfigObj, targetingData, optableExtraData, mergeFn);
       } catch (error) {
