@@ -85,7 +85,8 @@ type InitConfig = {
   // and fetch + cache contextual segments for later use by ctxTargetingKeyValues().
   // When true, a 'pageview' witness event is fired once after passport init with full
   // page context, and ctxSegments() is called once for the current page so the response
-  // is cached on the instance.
+  // is cached on the instance. ctxSegments() is sent right away, without waiting for
+  // passport init.
   // When set to a callback function, does everything `true` does AND invokes the callback
   // with the ContextualSegmentsResponse once ctxSegments() resolves — useful for chaining
   // an ad-server load (e.g. GAM) on the contextual response without making a second

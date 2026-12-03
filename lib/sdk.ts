@@ -66,6 +66,13 @@ class OptableSDK {
   }
 
   async initialize(): Promise<void> {
+    // Ahead of the passport round trip: the contextual lookup does not use the passport.
+    if (this.dcn.initContextual) {
+      const onSegments = typeof this.dcn.initContextual === "function" ? this.dcn.initContextual : null;
+      const promise = this.ctxSegments();
+      (onSegments ? promise.then(onSegments) : promise).catch(() => {});
+    }
+
     if (this.dcn.initPassport) {
       await Site(this.dcn).catch(() => {});
     }
@@ -81,10 +88,6 @@ class OptableSDK {
     if (this.dcn.initContextual) {
       const url = `${window.location.hostname}${window.location.pathname}`;
       this.witness("pageview", { url }, { includeContext: true }).catch(() => {});
-
-      const onSegments = typeof this.dcn.initContextual === "function" ? this.dcn.initContextual : null;
-      const promise = this.ctxSegments();
-      (onSegments ? promise.then(onSegments) : promise).catch(() => {});
     }
   }
 

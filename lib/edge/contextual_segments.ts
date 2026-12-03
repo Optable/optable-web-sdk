@@ -1,10 +1,6 @@
 import type { ResolvedConfig } from "../config";
 import { fetch } from "../core/network";
 
-type ContextualSegmentsPayload = {
-  url: string;
-};
-
 type ContextualCategory = {
   id: string;
   name: string;
@@ -98,17 +94,10 @@ type ContextualSegmentsResponse = {
 };
 
 async function ContextualSegments(config: ResolvedConfig, url: string): Promise<ContextualSegmentsResponse> {
-  const payload: ContextualSegmentsPayload = {
-    url: url,
-  };
+  // A GET with no custom headers is a CORS simple request, so the browser skips the preflight.
+  const path = "/v1beta1/contextual?" + new URLSearchParams({ url }).toString();
 
-  const response: ContextualSegmentsResponse = await fetch("/v1beta1/contextual", config, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const response: ContextualSegmentsResponse = await fetch(path, config, { method: "GET" });
 
   return response;
 }

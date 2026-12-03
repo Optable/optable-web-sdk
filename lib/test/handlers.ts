@@ -50,7 +50,7 @@ const handlers = [
     return HttpResponse.json({ ...passport }, ok200);
   }),
 
-  http.post(`${TEST_BASE_URL}/v1beta1/contextual`, async ({}) => {
+  http.get(`${TEST_BASE_URL}/v1beta1/contextual`, async ({}) => {
     const data: ContextualSegmentsResponse = {
       classifications: { categories: [], keywords: [], brandSafety: { assessed: false, categories: [] } },
     };
