@@ -2790,6 +2790,29 @@ describe("OptablePrebidAnalytics", () => {
 
       expect(payload.bidderRequests[0].bids[0].splitTestAssignment).toBeUndefined();
     });
+
+    it("takes edge's cached label over the client's, except the client holdout's test", async () => {
+      const withEdgeLabel = (label: string, holdoutApplied = false) =>
+        new OptablePrebidAnalytics({
+          ...mockOptableInstance,
+          targetingFromCache: () => ({ split_test_assignment: label, holdout_applied: holdoutApplied }),
+        } as any);
+
+      const edge = await withEdgeLabel("wip-test").toWitness(makeAuction("auction-edge", "production"), []);
+      expect(edge.bidderRequests[0].bids[0].splitTestAssignment).toBe("wip-test");
+
+      const noClient = await withEdgeLabel("production2").toWitness(makeAuction("auction-no-client"), []);
+      expect(noClient.bidderRequests[0].bids[0].splitTestAssignment).toBe("production2");
+
+      const heldOut = await withEdgeLabel("production2").toWitness(makeAuction("auction-held-out", "test"), []);
+      expect(heldOut.bidderRequests[0].bids[0].splitTestAssignment).toBe("test");
+
+      const serverKept = await withEdgeLabel("production", true).toWitness(makeAuction("auction-server", "test"), []);
+      expect(serverKept.bidderRequests[0].bids[0].splitTestAssignment).toBe("production");
+
+      const noEdge = await withEdgeLabel("").toWitness(makeAuction("auction-no-edge", "production"), []);
+      expect(noEdge.bidderRequests[0].bids[0].splitTestAssignment).toBe("production");
+    });
   });
 
   describe("EID sources and matchers across ext.eids and eids", () => {

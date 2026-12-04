@@ -38,11 +38,14 @@ read from the SDK instance's `node`.
 
 ### With split-test assignment
 
-The addon reports a per-bid `splitTestAssignment`, read verbatim from the bid's
-`ortb2Imp.ext.optable.splitTestAssignment` (it does no transformation). Use the
-[`setupAB` addon](../abTestAssignment.md) to assign a variant and stamp that field
-onto every bid; the value then appears in the payload as
-`bidderRequests[].bids[].splitTestAssignment`.
+The addon reports a per-bid `splitTestAssignment` as
+`bidderRequests[].bids[].splitTestAssignment`. It takes the `split_test_assignment`
+edge returned on the last targeting call (cached with the targeting response), so
+edge's label, whatever its value, is reported without `setupAB`. The bid's
+`ortb2Imp.ext.optable.splitTestAssignment`, which the
+[`setupAB` addon](../abTestAssignment.md) stamps, is used when edge sent no label,
+and when it is `test` unless edge reported `holdout_applied`: then edge held the
+visitor in or out itself, and its label always wins.
 
 ### Passing an explicit Prebid instance
 
