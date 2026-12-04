@@ -105,11 +105,23 @@ jobs:
           workload_identity_provider: ${{ env.workload_identity_provider }}
           service_account: ${{ env.service-account }}
 
+      # A published version is never overwritten, so a re-tag cannot change what
+      # customers pinned to it load; a re-run with the same build passes
       - name: Upload SDK to GCS bucket, upload new version
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$REF_NAME/sdk.js" \
+          dest="gs://optable-web-sdk/$REF_NAME/sdk.js"
+          if remote_md5=$(gcloud storage objects describe "$dest" --raw --format='value(md5Hash)'); then
+            if [[ "$remote_md5" == "$(openssl md5 -binary browser/dist/sdk.js | base64)" ]]; then
+              echo "$dest is already uploaded with the same content"
+              exit 0
+            fi
+            echo "::error::$dest is already published with different content. Tag a new version."
+            exit 1
+          fi
+          gcloud storage cp browser/dist/sdk.js "$dest" \
+            --if-generation-match=0 \
             --custom-metadata="optable-sdk-version=$REF_NAME"
 
   deploy-sdk-to-npm:
