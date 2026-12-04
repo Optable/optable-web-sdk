@@ -100,7 +100,7 @@ jobs:
           path: browser/dist
 
       - name: Auth to google cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.workload_identity_provider }}
           service_account: ${{ env.service-account }}
@@ -173,7 +173,7 @@ jobs:
           path: browser/dist
 
       - name: Auth to google cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.workload_identity_provider }}
           service_account: ${{ env.service-account }}
@@ -201,7 +201,7 @@ jobs:
       id-token: write
     steps:
       - name: Auth to google cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.workload_identity_provider }}
           service_account: ${{ env.service-account }}
@@ -259,7 +259,7 @@ jobs:
           name: dist-npm-demo
           path: demos/npm/dist
 
-      - uses: "google-github-actions/auth@v3"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         id: auth
         with:
           token_format: "access_token"
@@ -275,7 +275,7 @@ jobs:
             ./demos
 
       - name: Login to Google Artifact Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: us-docker.pkg.dev
           username: oauth2accesstoken
@@ -303,7 +303,7 @@ jobs:
     if: ${{ failure() }}
     steps:
       - name: Post to Slack
-        uses: slackapi/slack-github-action@v3.0.1
+        uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95 # v3.0.1
         with:
           method: chat.postMessage
           token: "${{ secrets.SLACK_MESSENGER_APP_TOKEN }}"
