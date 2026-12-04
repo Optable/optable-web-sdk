@@ -73,8 +73,37 @@ jobs:
             exit 1
           fi
 
+  # Uploads vX.Y.Z before npm publish, which cannot be undone: nothing points at
+  # the new path yet, so a GCS failure here stops the release with nothing public
+  deploy-sdk-version-to-gcs:
+    needs: [tag-on-master, build]
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download web artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist-web
+          path: browser/dist
+
+      - name: Auth to google cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.workload_identity_provider }}
+          service_account: ${{ env.service-account }}
+
+      - name: Upload SDK to GCS bucket, upload new version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$REF_NAME/sdk.js" \
+            --custom-metadata="optable-sdk-version=$REF_NAME"
+
   deploy-sdk-to-npm:
-    needs: [tag-on-master, build, define-gcs-versions-to-update]
+    needs: [tag-on-master, build, define-gcs-versions-to-update, deploy-sdk-version-to-gcs]
     runs-on: ubuntu-22.04
     environment: release
     permissions:
@@ -138,14 +167,15 @@ jobs:
           workload_identity_provider: ${{ env.workload_identity_provider }}
           service_account: ${{ env.service-account }}
 
-      - name: Upload SDK to GCS bucket, upload new version
-        uses: google-github-actions/upload-cloud-storage@v3
-        with:
-          path: "browser/dist/sdk.js"
-          destination: "optable-web-sdk/${{ matrix.sdk-version }}"
-          process_gcloudignore: false
-          headers: |
-            x-goog-meta-optable-sdk-version: ${{ github.ref_name }}
+      # Runs after npm publish: a failure here is fixed by re-running the failed
+      # jobs, as the uploads overwrite the same paths
+      - name: Upload SDK to GCS bucket, update version aliases
+        env:
+          SDK_VERSION: ${{ matrix.sdk-version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$SDK_VERSION/sdk.js" \
+            --custom-metadata="optable-sdk-version=$REF_NAME"
 
   # cdn.optable.co caches for an hour, so an overwritten alias such as latest
   # would otherwise keep serving the previous release. Runs even when some
@@ -250,6 +280,7 @@ jobs:
       [
         tests-prettier,
         build,
+        deploy-sdk-version-to-gcs,
         deploy-sdk-to-npm,
         define-gcs-versions-to-update,
         deploy-sdk-to-gcs,
