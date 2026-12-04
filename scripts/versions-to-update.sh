@@ -26,7 +26,7 @@ get_versions() {
 
   # Prerelease we only update the current version
   if [[ "$prerel" != "" ]]; then
-    echo "versions=['$version']"
+    echo "versions=[\"$version\"]"
     return 0
   fi
 
@@ -34,14 +34,14 @@ get_versions() {
 
   # If this update version is the latest, we update all versions
   if [[ $version_compare -eq 1 ]]; then
-    echo "versions=['$version','v$major.$minor','v$major','latest']"
+    echo "versions=[\"$version\",\"v$major.$minor\",\"v$major\",\"latest\"]"
     return 0
   fi
 
   # Initialize versions to update with the current version and major.minor, we always update both at least
   local versions_to_update=(
-    "'$version'"
-    "'v$major.$minor'"
+    "\"$version\""
+    "\"v$major.$minor\""
   )
 
   # Get the latest minor version of the specified major version
@@ -50,7 +50,7 @@ get_versions() {
 
   # If the current version is the latest minor or greater version of the specified major version, we update the major version
   if [[ "$minor" -ge "$latest_minor" ]]; then
-    versions_to_update+=("'v$major'")
+    versions_to_update+=("\"v$major\"")
   fi
 
   # format the output

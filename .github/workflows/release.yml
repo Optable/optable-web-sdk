@@ -117,6 +117,7 @@ jobs:
   deploy-sdk-to-gcs:
     needs: [deploy-sdk-to-npm, define-gcs-versions-to-update]
     strategy:
+      fail-fast: false
       matrix:
         sdk-version: ${{ fromJSON(needs.define-gcs-versions-to-update.outputs.sdk-versions) }}
     runs-on: ubuntu-22.04
@@ -145,6 +146,42 @@ jobs:
           process_gcloudignore: false
           headers: |
             x-goog-meta-optable-sdk-version: ${{ github.ref_name }}
+
+  # cdn.optable.co caches for an hour, so an overwritten alias such as latest
+  # would otherwise keep serving the previous release. Runs even when some
+  # uploads failed, so the ones that landed are not left stale.
+  invalidate-cdn-cache:
+    needs: [deploy-sdk-to-npm, define-gcs-versions-to-update, deploy-sdk-to-gcs]
+    if: ${{ !cancelled() && needs.deploy-sdk-to-npm.result == 'success' }}
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Auth to google cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.workload_identity_provider }}
+          service_account: ${{ env.service-account }}
+
+      - name: Invalidate CDN cache
+        env:
+          SDK_VERSIONS: ${{ needs.define-gcs-versions-to-update.outputs.sdk-versions }}
+        run: |
+          failed=0
+          for version in $(jq -r '.[]' <<< "$SDK_VERSIONS"); do
+            for attempt in 1 2 3; do
+              gcloud compute url-maps invalidate-cdn-cache cdn \
+                --path "/web-sdk/$version/sdk.js" \
+                --project optable-platform \
+                --async && continue 2
+              sleep $((attempt * 10))
+            done
+            echo "::error::Could not invalidate /web-sdk/$version/sdk.js"
+            failed=1
+          done
+          exit $failed
 
   deploy-demo:
     needs: [deploy-sdk-to-npm]
@@ -209,7 +246,16 @@ jobs:
         run: docker push "us-docker.pkg.dev/optable-artifact-registry/optable/optable-web-sdk-demos:$REF_NAME"
 
   slack-notification:
-    needs: [tests-prettier, build, deploy-sdk-to-npm, define-gcs-versions-to-update, deploy-sdk-to-gcs, deploy-demo]
+    needs:
+      [
+        tests-prettier,
+        build,
+        deploy-sdk-to-npm,
+        define-gcs-versions-to-update,
+        deploy-sdk-to-gcs,
+        invalidate-cdn-cache,
+        deploy-demo,
+      ]
     runs-on: ubuntu-22.04
     environment: release
     if: ${{ failure() }}
