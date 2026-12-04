@@ -146,6 +146,17 @@ jobs:
           headers: |
             x-goog-meta-optable-sdk-version: ${{ github.ref_name }}
 
+      # cdn.optable.co caches for an hour, so an overwritten alias such as
+      # latest would otherwise keep serving the previous release
+      - name: Invalidate CDN cache
+        env:
+          SDK_VERSION: ${{ matrix.sdk-version }}
+        run: |
+          gcloud compute url-maps invalidate-cdn-cache cdn \
+            --path "/web-sdk/$SDK_VERSION/sdk.js" \
+            --project optable-platform \
+            --async
+
   deploy-demo:
     needs: [deploy-sdk-to-npm]
     environment: release
