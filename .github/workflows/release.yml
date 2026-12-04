@@ -111,7 +111,28 @@ jobs:
           workload_identity_provider: ${{ env.workload_identity_provider }}
           service_account: ${{ env.service-account }}
 
+      # A published version is never overwritten, so a re-tag cannot change what
+      # customers pinned to it load; a re-run with the same build passes
+      - name: Check the version is not already published
+        id: version-check
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          dest="gs://optable-web-sdk/$REF_NAME/sdk.js"
+          sha256=$(sha256sum browser/dist/sdk.js | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          if existing=$(gcloud storage objects describe "$dest" --raw --format=json); then
+            if [[ "$(jq -r '.metadata["optable-sdk-sha256"] // empty' <<< "$existing")" == "$sha256" ]]; then
+              echo "$dest is already uploaded with the same content"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::$dest is already published with different content. Tag a new version."
+            exit 1
+          fi
+
       - name: Upload SDK to GCS bucket, upload new version
+        if: ${{ steps.version-check.outputs.skip != 'true' }}
         uses: google-github-actions/upload-cloud-storage@v3
         with:
           path: "browser/dist/sdk.js"
@@ -119,6 +140,7 @@ jobs:
           process_gcloudignore: false
           headers: |
             x-goog-meta-optable-sdk-version: ${{ github.ref_name }}
+            x-goog-meta-optable-sdk-sha256: ${{ steps.version-check.outputs.sha256 }}
 
   deploy-sdk-to-npm:
     needs: [tag-on-master, build, define-gcs-versions-to-update, deploy-sdk-version-to-gcs]
