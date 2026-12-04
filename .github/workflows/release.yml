@@ -29,6 +29,7 @@ jobs:
 
     outputs:
       sdk-versions: ${{ steps.sdk-versions.outputs.versions }}
+      sdk-aliases: ${{ steps.sdk-aliases.outputs.aliases }}
 
     steps:
       - name: Checkout code
@@ -57,6 +58,15 @@ jobs:
           SDK_VERSIONS: ${{ steps.sdk-versions.outputs.versions }}
         run: |
           echo "SDK versions: $SDK_VERSIONS"
+
+      # vX.Y.Z is uploaded before npm publish by deploy-sdk-version-to-gcs; the
+      # aliases are what remains after it, empty for a pre-release
+      - name: Determine aliases to update
+        id: sdk-aliases
+        env:
+          SDK_VERSIONS: ${{ steps.sdk-versions.outputs.versions }}
+          REF_NAME: ${{ github.ref_name }}
+        run: echo "aliases=$(jq -c --arg v "$REF_NAME" 'map(select(. != $v))' <<< "$SDK_VERSIONS")" >> "$GITHUB_OUTPUT"
 
   tag-on-master:
     runs-on: ubuntu-22.04
@@ -145,10 +155,11 @@ jobs:
 
   deploy-sdk-to-gcs:
     needs: [deploy-sdk-to-npm, define-gcs-versions-to-update]
+    if: ${{ needs.define-gcs-versions-to-update.outputs.sdk-aliases != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        sdk-version: ${{ fromJSON(needs.define-gcs-versions-to-update.outputs.sdk-versions) }}
+        sdk-version: ${{ fromJSON(needs.define-gcs-versions-to-update.outputs.sdk-aliases) }}
     runs-on: ubuntu-22.04
     environment: release
     permissions:
@@ -182,7 +193,7 @@ jobs:
   # uploads failed, so the ones that landed are not left stale.
   invalidate-cdn-cache:
     needs: [deploy-sdk-to-npm, define-gcs-versions-to-update, deploy-sdk-to-gcs]
-    if: ${{ !cancelled() && needs.deploy-sdk-to-npm.result == 'success' }}
+    if: ${{ !cancelled() && needs.deploy-sdk-to-npm.result == 'success' && needs.define-gcs-versions-to-update.outputs.sdk-aliases != '[]' }}
     runs-on: ubuntu-22.04
     environment: release
     permissions:
@@ -197,10 +208,10 @@ jobs:
 
       - name: Invalidate CDN cache
         env:
-          SDK_VERSIONS: ${{ needs.define-gcs-versions-to-update.outputs.sdk-versions }}
+          SDK_ALIASES: ${{ needs.define-gcs-versions-to-update.outputs.sdk-aliases }}
         run: |
           failed=0
-          for version in $(jq -r '.[]' <<< "$SDK_VERSIONS"); do
+          for version in $(jq -r '.[]' <<< "$SDK_ALIASES"); do
             for attempt in 1 2 3; do
               gcloud compute url-maps invalidate-cdn-cache cdn \
                 --path "/web-sdk/$version/sdk.js" \
