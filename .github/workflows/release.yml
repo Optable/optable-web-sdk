@@ -109,7 +109,11 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
+          # --gzip-local sets Cache-Control: no-transform, so GCS would stop gunzipping for clients without gzip
           gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$REF_NAME/sdk.js" \
+            --gzip-local=js \
+            --cache-control="public, max-age=3600" \
+            --content-type=application/javascript \
             --custom-metadata="optable-sdk-version=$REF_NAME"
 
   deploy-sdk-to-npm:
@@ -185,7 +189,11 @@ jobs:
           SDK_VERSION: ${{ matrix.sdk-version }}
           REF_NAME: ${{ github.ref_name }}
         run: |
+          # --gzip-local sets Cache-Control: no-transform, so GCS would stop gunzipping for clients without gzip
           gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$SDK_VERSION/sdk.js" \
+            --gzip-local=js \
+            --cache-control="public, max-age=3600" \
+            --content-type=application/javascript \
             --custom-metadata="optable-sdk-version=$REF_NAME"
 
   # cdn.optable.co caches for an hour, so an overwritten alias such as latest
