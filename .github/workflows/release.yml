@@ -109,8 +109,9 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$REF_NAME/sdk.js" \
-            --gzip-local=js \
+          gzip -9 -n -c browser/dist/sdk.js > sdk.js.gz
+          gcloud storage cp sdk.js.gz "gs://optable-web-sdk/$REF_NAME/sdk.js" \
+            --content-encoding=gzip \
             --cache-control="public, max-age=3600" \
             --content-type=application/javascript \
             --custom-metadata="optable-sdk-version=$REF_NAME"
@@ -188,8 +189,9 @@ jobs:
           SDK_VERSION: ${{ matrix.sdk-version }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$SDK_VERSION/sdk.js" \
-            --gzip-local=js \
+          gzip -9 -n -c browser/dist/sdk.js > sdk.js.gz
+          gcloud storage cp sdk.js.gz "gs://optable-web-sdk/$SDK_VERSION/sdk.js" \
+            --content-encoding=gzip \
             --cache-control="public, max-age=3600" \
             --content-type=application/javascript \
             --custom-metadata="optable-sdk-version=$REF_NAME"
