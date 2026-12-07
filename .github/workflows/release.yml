@@ -106,14 +106,13 @@ jobs:
           service_account: ${{ env.service-account }}
 
       - name: Upload SDK to GCS bucket, upload new version
-        env:
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$REF_NAME/sdk.js" \
-            --gzip-local=js \
-            --cache-control="public, max-age=3600" \
-            --content-type=application/javascript \
-            --custom-metadata="optable-sdk-version=$REF_NAME"
+        uses: google-github-actions/upload-cloud-storage@v3
+        with:
+          path: "browser/dist/sdk.js"
+          destination: "optable-web-sdk/${{ github.ref_name }}"
+          process_gcloudignore: false
+          headers: |
+            x-goog-meta-optable-sdk-version: ${{ github.ref_name }}
 
   deploy-sdk-to-npm:
     needs: [tag-on-master, build, define-gcs-versions-to-update, deploy-sdk-version-to-gcs]
@@ -184,15 +183,13 @@ jobs:
       # Runs after npm publish: a failure here is fixed by re-running the failed
       # jobs, as the uploads overwrite the same paths
       - name: Upload SDK to GCS bucket, update version aliases
-        env:
-          SDK_VERSION: ${{ matrix.sdk-version }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          gcloud storage cp browser/dist/sdk.js "gs://optable-web-sdk/$SDK_VERSION/sdk.js" \
-            --gzip-local=js \
-            --cache-control="public, max-age=3600" \
-            --content-type=application/javascript \
-            --custom-metadata="optable-sdk-version=$REF_NAME"
+        uses: google-github-actions/upload-cloud-storage@v3
+        with:
+          path: "browser/dist/sdk.js"
+          destination: "optable-web-sdk/${{ matrix.sdk-version }}"
+          process_gcloudignore: false
+          headers: |
+            x-goog-meta-optable-sdk-version: ${{ github.ref_name }}
 
   # cdn.optable.co caches for an hour, so an overwritten alias such as latest
   # would otherwise keep serving the previous release. Runs even when some
