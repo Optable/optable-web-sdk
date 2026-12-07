@@ -1,7 +1,8 @@
-// Pushes the optableSignalEnrichment reporting key-value to Google Ad
+// Pushes the optableEnrichment reporting key-value to Google Ad
 // Manager, for measuring Optable's impact. Value format:
 // "<treatment|control>,<enriched|empty>,<context|nocontext>". Uses
 // googletag.setConfig, which merges rather than overwriting other targeting.
+// GAM caps key names at 20 characters.
 
 type SignalEnrichmentState = {
   // Split-test group of this user.
@@ -25,7 +26,7 @@ export function setGAMSignalEnrichment(state: SignalEnrichmentState): void {
     // e.g. on a GPT version without setConfig.
     try {
       // The installed @types/googletag predates setConfig's targeting key.
-      const config = { targeting: { optableSignalEnrichment: value } };
+      const config = { targeting: { optableEnrichment: value } };
       window.googletag.setConfig(config as Parameters<typeof window.googletag.setConfig>[0]);
     } catch {
       // ignore
