@@ -5,6 +5,12 @@ on:
       - v[0-9]+.[0-9]+.[0-9]+
       - v[0-9]+.[0-9]+.[0-9]+-*
 
+# Releases update the same aliases, so two tags pushed close together run one
+# after the other instead of racing on latest
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
   workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
   service-account: ${{ secrets.SERVICE_ACCOUNT }}
@@ -195,8 +201,23 @@ jobs:
           service_account: ${{ env.service-account }}
 
       # Runs after npm publish: a failure here is fixed by re-running the failed
-      # jobs, as the uploads overwrite the same paths
+      # jobs, as the uploads overwrite the same paths. The alias list was fixed
+      # when this release started, so a re-run after a newer release must not
+      # move an alias back.
+      - name: Check the alias is not on a newer release
+        id: alias-check
+        env:
+          SDK_VERSION: ${{ matrix.sdk-version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          current=$(gcloud storage objects describe "gs://optable-web-sdk/$SDK_VERSION/sdk.js" --raw --format=json | jq -r '.metadata["optable-sdk-version"] // empty' || true)
+          if [[ -n "$current" && "$current" != "$REF_NAME" && "$(printf '%s\n' "$current" "$REF_NAME" | sort -V | tail -n 1)" == "$current" ]]; then
+            echo "::warning::$SDK_VERSION is already on $current, newer than $REF_NAME; leaving it"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload SDK to GCS bucket, update version aliases
+        if: ${{ steps.alias-check.outputs.skip != 'true' }}
         uses: google-github-actions/upload-cloud-storage@v3
         with:
           path: "browser/dist/sdk.js"
