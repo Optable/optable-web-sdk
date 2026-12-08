@@ -216,6 +216,26 @@ describe("OptablePrebidAnalytics", () => {
       });
     });
 
+    describe("userAgent", () => {
+      it("is the navigator user agent parsed into browser, os, platform and engine", async () => {
+        const userAgent = jest
+          .spyOn(navigator, "userAgent", "get")
+          .mockReturnValue(
+            "Mozilla/5.0 (Linux; Android 7.0; HUAWEI CAN-L01) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/71.0.3578.99 Mobile Safari/537.36"
+          );
+
+        const result = await analytics.toWitness({ auctionId: "ua-auction", bidderRequests: [] }, []);
+        userAgent.mockRestore();
+
+        expect(result.userAgent).toEqual({
+          browser: { name: "Chrome", version: "71.0.3578.99" },
+          os: { name: "Android", version: "7.0", versionName: "Nougat" },
+          platform: { type: "mobile", vendor: "Huawei", model: "Nova" },
+          engine: { name: "Blink" },
+        });
+      });
+    });
+
     describe("page config", () => {
       const emptyAuction = { auctionId: "page-auction", bidderRequests: [] };
 

@@ -7,8 +7,7 @@ import { getTrafficSource } from "../../core/traffic-source";
 import { generateTargetingKeys } from "../../core/storage-keys";
 import { getBidMeta } from "../../core/bid-meta";
 import { flagEnabled } from "../../core/flags";
-
-import * as Bowser from "bowser";
+import { parseUserAgent } from "./userAgent";
 
 declare const SDK_WRAPPER_VERSION: string;
 
@@ -679,7 +678,7 @@ class OptablePrebidAnalytics {
       tenant: this.optableInstance?.dcn?.node ?? "unknown",
       // eslint-disable-next-line no-undef
       optableWrapperVersion: SDK_WRAPPER_VERSION || "unknown",
-      userAgent: Bowser.parse(window.navigator.userAgent) as unknown as Record<string, any>,
+      userAgent: parseUserAgent(window.navigator.userAgent),
       device,
       prebidjsVersion: this.prebidInstance?.version || "unknown",
       sessionDepth: Number(sessionStorage?.optableSessionDepth) || 1,
