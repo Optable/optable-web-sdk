@@ -1,37 +1,33 @@
 import { flagEnabled, getFlags, persistFlagsFromURL, resetFlags } from "./flags";
 import { setURL } from "../test/utils";
 
-function setSearch(search: string) {
-  setURL(`http://localhost/${search}`);
-}
-
 beforeEach(() => {
   sessionStorage.clear();
   resetFlags();
-  setSearch("");
+  setURL("http://localhost/");
 });
 
 describe("getFlags - URL params", () => {
   it("reads a flag from the URL query string", () => {
-    setSearch("?optableDebug=1");
+    setURL("http://localhost/?optableDebug=1");
     resetFlags();
     expect(getFlags().optableDebug).toBe("1");
   });
 
   it("uses '1' when a flag is present in the URL with no value", () => {
-    setSearch("?optableDebug");
+    setURL("http://localhost/?optableDebug");
     resetFlags();
     expect(getFlags().optableDebug).toBe("1");
   });
 
   it("reads optableControlGroup from the URL", () => {
-    setSearch("?optableControlGroup=1");
+    setURL("http://localhost/?optableControlGroup=1");
     resetFlags();
     expect(getFlags().optableControlGroup).toBe("1");
   });
 
   it("reads multiple flags from the URL", () => {
-    setSearch("?optableDebug=1&optableForceTargeting=1");
+    setURL("http://localhost/?optableDebug=1&optableForceTargeting=1");
     resetFlags();
     const flags = getFlags();
     expect(flags.optableDebug).toBe("1");
@@ -39,7 +35,7 @@ describe("getFlags - URL params", () => {
   });
 
   it("ignores unknown URL params", () => {
-    setSearch("?somethingElse=1");
+    setURL("http://localhost/?somethingElse=1");
     resetFlags();
     expect(getFlags()).toEqual({});
   });
@@ -53,7 +49,7 @@ describe("getFlags - sessionStorage fallback", () => {
 
   it("URL takes precedence over sessionStorage", () => {
     sessionStorage.setItem("optableDebug", "0");
-    setSearch("?optableDebug=1");
+    setURL("http://localhost/?optableDebug=1");
     resetFlags();
     expect(getFlags().optableDebug).toBe("1");
   });
@@ -76,29 +72,29 @@ describe("getFlags - singleton", () => {
 
 describe("getFlags - URL flag persistence", () => {
   it("persists a URL flag to sessionStorage", () => {
-    setSearch("?optableDebug=1");
+    setURL("http://localhost/?optableDebug=1");
     resetFlags();
     getFlags();
     expect(sessionStorage.getItem("optableDebug")).toBe("1");
   });
 
   it("a persisted flag still applies after navigating away from the query string", () => {
-    setSearch("?optableForceGlobalRouting");
+    setURL("http://localhost/?optableForceGlobalRouting");
     resetFlags();
     getFlags();
 
     // Next page load in the same session, without the query param.
-    setSearch("");
+    setURL("http://localhost/");
     resetFlags();
     expect(getFlags().optableForceGlobalRouting).toBe("1");
   });
 
   it("persists an explicit 0 so a two-state flag keeps its value", () => {
-    setSearch("?optableControlGroup=0");
+    setURL("http://localhost/?optableControlGroup=0");
     resetFlags();
     getFlags();
 
-    setSearch("");
+    setURL("http://localhost/");
     resetFlags();
     expect(getFlags().optableControlGroup).toBe("0");
   });
@@ -113,19 +109,19 @@ describe("getFlags - URL flag persistence", () => {
 
 describe("flagEnabled", () => {
   it("is true for a bare flag", () => {
-    setSearch("?optableDebug");
+    setURL("http://localhost/?optableDebug");
     resetFlags();
     expect(flagEnabled("optableDebug")).toBe(true);
   });
 
   it("is true for an explicit 1", () => {
-    setSearch("?optableDebug=1");
+    setURL("http://localhost/?optableDebug=1");
     resetFlags();
     expect(flagEnabled("optableDebug")).toBe(true);
   });
 
   it("is false for an explicit 0", () => {
-    setSearch("?optableDebug=0");
+    setURL("http://localhost/?optableDebug=0");
     resetFlags();
     expect(flagEnabled("optableDebug")).toBe(false);
   });
@@ -141,11 +137,11 @@ describe("flagEnabled", () => {
   });
 
   it("stays false across navigation once persisted as 0", () => {
-    setSearch("?optableDebug=0");
+    setURL("http://localhost/?optableDebug=0");
     resetFlags();
     expect(flagEnabled("optableDebug")).toBe(false);
 
-    setSearch("");
+    setURL("http://localhost/");
     resetFlags();
     expect(flagEnabled("optableDebug")).toBe(false);
   });
@@ -153,14 +149,14 @@ describe("flagEnabled", () => {
 
 describe("persistFlagsFromURL", () => {
   it("persists the given keys, with a bare key meaning '1'", () => {
-    setSearch("?optableResolveCustom&optableIncludeCustom=abc");
+    setURL("http://localhost/?optableResolveCustom&optableIncludeCustom=abc");
     persistFlagsFromURL(["optableResolveCustom", "optableIncludeCustom"]);
     expect(sessionStorage.getItem("optableResolveCustom")).toBe("1");
     expect(sessionStorage.getItem("optableIncludeCustom")).toBe("abc");
   });
 
   it("returns the values read from the URL", () => {
-    setSearch("?optableResolveCustom=abc");
+    setURL("http://localhost/?optableResolveCustom=abc");
     expect(persistFlagsFromURL(["optableResolveCustom", "optableOther"])).toEqual({
       optableResolveCustom: "abc",
     });
@@ -168,14 +164,14 @@ describe("persistFlagsFromURL", () => {
 
   it("leaves keys absent from the URL untouched", () => {
     sessionStorage.setItem("optableResolveCustom", "kept");
-    setSearch("");
+    setURL("http://localhost/");
     persistFlagsFromURL(["optableResolveCustom", "optableOther"]);
     expect(sessionStorage.getItem("optableResolveCustom")).toBe("kept");
     expect(sessionStorage.getItem("optableOther")).toBeNull();
   });
 
   it("does not throw when sessionStorage writes fail", () => {
-    setSearch("?optableResolveCustom");
+    setURL("http://localhost/?optableResolveCustom");
     (sessionStorage.setItem as jest.Mock).mockImplementationOnce(() => {
       throw new Error("blocked");
     });
@@ -187,7 +183,7 @@ describe("getFlags - newly recognized keys", () => {
   it.each(["optableForceTokenize", "optableResolveId5", "optableResolveID5ID"] as const)(
     "reads %s from the URL",
     (key) => {
-      setSearch(`?${key}=abc`);
+      setURL(`http://localhost/?${key}=abc`);
       resetFlags();
       expect(getFlags()[key]).toBe("abc");
     }
