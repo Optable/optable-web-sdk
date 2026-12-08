@@ -1220,6 +1220,6 @@ describe("normalizeTargetingRequest", () => {
   });
 
   test("fails for unknown types", () => {
-    expect(() => normalizeTargetingRequest(3)).toThrowError(/Expected string or object/);
+    expect(() => normalizeTargetingRequest(3)).toThrow(/Expected string or object/);
   });
 });
