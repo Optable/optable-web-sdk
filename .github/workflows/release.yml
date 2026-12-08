@@ -168,6 +168,20 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # npm takes a few minutes to process a publish; moving the aliases before
+      # then leaves the CDN on a version npm cannot install yet
+      - name: Wait for the version on npm
+        timeout-minutes: 10
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="${REF_NAME#v}"
+          until curl -sf -H "Accept: application/vnd.npm.install-v1+json" https://registry.npmjs.org/@optable/web-sdk \
+            | jq -e --arg v "$version" '.versions[$v]' >/dev/null; do
+            echo "Waiting for @optable/web-sdk@$version on npm"
+            sleep 15
+          done
+
       - name: Download web artifacts
         uses: actions/download-artifact@v8
         with:
