@@ -28,3 +28,12 @@ backend = "vfox:mise-plugins/vfox-semver"
 "platforms.macos-arm64" = { url = "https://raw.githubusercontent.com/fsaintjacques/semver-tool/3.3.0/src/semver"}
 "platforms.macos-x64" = { url = "https://raw.githubusercontent.com/fsaintjacques/semver-tool/3.3.0/src/semver"}
 "platforms.windows-x64" = { url = "https://raw.githubusercontent.com/fsaintjacques/semver-tool/3.3.0/src/semver"}
+
+[[tools.shellcheck]]
+version = "0.11.0"
+backend = "aqua:koalaman/shellcheck"
+"platforms.linux-arm64" = { url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.xz"}
+"platforms.linux-x64" = { url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz"}
+"platforms.macos-arm64" = { url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.aarch64.tar.xz"}
+"platforms.macos-x64" = { url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.x86_64.tar.xz"}
+"platforms.windows-x64" = { url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.zip"}
