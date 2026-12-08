@@ -1,12 +1,8 @@
 import { getTrafficSource, TRAFFIC_SOURCE_KEY } from "./traffic-source";
+import { setURL } from "../test/utils";
 
 function visit(url: string, referrer = "") {
-  const { hostname, search } = new URL(url);
-  Object.defineProperty(window, "location", {
-    value: { hostname, search },
-    writable: true,
-    configurable: true,
-  });
+  setURL(url);
   Object.defineProperty(document, "referrer", { value: referrer, configurable: true });
 }
 

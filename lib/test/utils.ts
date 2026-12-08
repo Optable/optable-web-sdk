@@ -16,3 +16,8 @@ export async function waitFor(assertion: () => void, timeout = 2000, interval = 
     check();
   });
 }
+
+// Points window.location at url. Needs the environment in jest-environment.js.
+export function setURL(url: string): void {
+  (globalThis as any).jsdom.reconfigure({ url });
+}

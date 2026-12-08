@@ -2,6 +2,7 @@ import OptablePrebidAnalytics, { initPrebidAnalytics } from "./analytics";
 import type OptableSDK from "../../sdk";
 import { generateTargetingKeys } from "../../core/storage-keys";
 import { resetFlags } from "../../core/flags";
+import { setURL } from "../../test/utils";
 
 // Mock the SDK_WRAPPER_VERSION global
 declare global {
@@ -20,12 +21,7 @@ describe("OptablePrebidAnalytics", () => {
       witness: jest.fn().mockResolvedValue(undefined),
     } as any;
 
-    // Mock window.location
-    delete (window as any).location;
-    (window as any).location = {
-      hostname: "example.com",
-      pathname: "/test",
-    };
+    setURL("https://example.com/test");
   });
 
   afterEach(() => {

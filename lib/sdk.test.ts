@@ -261,7 +261,7 @@ describe("behavior testing of", () => {
       optableCacheTargeting: "optable-cache:targeting",
     });
     await sdk["init"];
-    expect(localStorage.setItem).toBeCalledTimes(0);
+    expect(localStorage.setItem).toHaveBeenCalledTimes(0);
 
     // Testing of cookies param was applied as expected
     await sdk.identify("c:a1a335b8216658319f96a4b0c718557ba41dd1f5");
@@ -305,7 +305,7 @@ describe("behavior testing of", () => {
     await sdk["init"];
     expect(window.localStorage.setItem).toHaveBeenLastCalledWith(
       expect.stringContaining("OPTABLE_SITE"),
-      expect.objectContaining({})
+      expect.any(String)
     );
 
     expect(fetchSpy).toHaveBeenLastCalledWith(
