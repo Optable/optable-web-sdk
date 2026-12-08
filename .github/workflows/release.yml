@@ -198,6 +198,7 @@ jobs:
     needs: [deploy-sdk-to-npm, define-gcs-versions-to-update, deploy-sdk-to-gcs]
     if: ${{ !cancelled() && needs.deploy-sdk-to-npm.result == 'success' && needs.define-gcs-versions-to-update.outputs.sdk-aliases != '[]' }}
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     environment: release
     permissions:
       contents: read
@@ -218,12 +219,29 @@ jobs:
             for attempt in 1 2 3; do
               gcloud compute url-maps invalidate-cdn-cache cdn \
                 --path "/web-sdk/$version/sdk.js" \
-                --project optable-platform \
-                --async && continue 2
+                --project optable-platform && continue 2
               sleep $((attempt * 10))
             done
             echo "::error::Could not invalidate /web-sdk/$version/sdk.js"
             failed=1
+          done
+          exit $failed
+
+      # Compares with the bucket rather than the tag, as an alias can be left on
+      # a newer release
+      - name: Check the CDN serves what the bucket has
+        env:
+          SDK_ALIASES: ${{ needs.define-gcs-versions-to-update.outputs.sdk-aliases }}
+        run: |
+          aliases=$(jq -er '.[]' <<< "$SDK_ALIASES")
+          failed=0
+          for version in $aliases; do
+            expected=$(gcloud storage objects describe "gs://optable-web-sdk/$version/sdk.js" --raw --format=json | jq -er '.metadata["optable-sdk-version"]')
+            served=$(curl -sfI "https://cdn.optable.co/web-sdk/$version/sdk.js" | tr -d '\r' | awk -F': ' 'tolower($1) == "x-goog-meta-optable-sdk-version" { print $2 }')
+            if [[ "$served" != "$expected" ]]; then
+              echo "::error::cdn.optable.co/web-sdk/$version/sdk.js serves ${served:-nothing}, the bucket has $expected"
+              failed=1
+            fi
           done
           exit $failed
 
