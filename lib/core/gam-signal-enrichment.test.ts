@@ -19,7 +19,7 @@ describe("setGAMSignalEnrichment", () => {
     setGAMSignalEnrichment(state);
     drain();
 
-    expect(w.googletag.setConfig).toHaveBeenCalledWith({ targeting: { optableSignalEnrichment: expected } });
+    expect(w.googletag.setConfig).toHaveBeenCalledWith({ targeting: { optableEnrichment: expected } });
   });
 
   it("creates the googletag stub when the page has none", () => {

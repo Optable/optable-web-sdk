@@ -1756,7 +1756,7 @@ const { trafficSource, referrer } = getTrafficSource();
 
 ## GAM signal enrichment key-value
 
-`setGAMSignalEnrichment({ control, enriched, context? })` sets a page-level GAM key-value, `optableSignalEnrichment`, for measuring Optable's impact in GAM reporting. Its value is `<treatment|control>,<enriched|empty>,<context|nocontext>`. It is set through `googletag.setConfig`, so it merges with the page's other targeting, and it fails silently on GPT versions without `setConfig`.
+`setGAMSignalEnrichment({ control, enriched, context? })` sets a page-level GAM key-value, `optableEnrichment`, for measuring Optable's impact in GAM reporting. Its value is `<treatment|control>,<enriched|empty>,<context|nocontext>`. It is set through `googletag.setConfig`, so it merges with the page's other targeting, and it fails silently on GPT versions without `setConfig`.
 
 ```typescript
 import { setGAMSignalEnrichment } from "@optable/web-sdk/lib/dist/core/gam-signal-enrichment";
