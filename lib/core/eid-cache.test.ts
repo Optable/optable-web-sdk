@@ -371,3 +371,89 @@ describe("mergeCache - first-party revocation", () => {
     expect(getRefData(merged, "uidapi.com")).toBeNull();
   });
 });
+
+describe("mergeCache - ids", () => {
+  const idOn = (merged: unknown, source: string) =>
+    (merged as any).ortb2?.user?.eids?.find((e: any) => e.source === source)?.uids?.[0]?.id;
+  const fetched = (eids: unknown[], at: Record<string, number>) =>
+    cache(eids, { ids: Object.fromEntries(Object.entries(at).map(([s, fetchedAt]) => [s, { fetchedAt }])) });
+
+  it("dates new EIDs with now and keeps the fetchedAt of carried ones", () => {
+    const held = fetched([eid("id5-sync.com")], { "id5-sync.com": 100 });
+    const incoming = cache([eid("uidapi.com")]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 200 });
+
+    expect(merged.ids).toEqual({ "id5-sync.com": { fetchedAt: 100 }, "uidapi.com": { fetchedAt: 200 } });
+  });
+
+  it("keeps a held EID from a newer request over a late response, revocation included", () => {
+    const held = fetched([eid("uidapi.com", { uids: [{ id: "newer" }] }), eid("id5-sync.com")], {
+      "uidapi.com": 300,
+      "id5-sync.com": 300,
+    });
+    const incoming = cache([eid("uidapi.com", { uids: [{ id: "older" }] }), { source: "id5-sync.com", uids: [] }]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 200 });
+
+    expect(idOn(merged, "uidapi.com")).toBe("newer");
+    expect(idOn(merged, "id5-sync.com")).toBe("id5-sync.com-id");
+    expect(merged.ids).toEqual({ "uidapi.com": { fetchedAt: 300 }, "id5-sync.com": { fetchedAt: 300 } });
+  });
+
+  it("lets an EID of known age replace one of unknown age", () => {
+    const held = cache([eid("uidapi.com", { uids: [{ id: "legacy" }] })]);
+    const incoming = cache([eid("uidapi.com", { uids: [{ id: "fresh" }] })]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 1 });
+
+    expect(idOn(merged, "uidapi.com")).toBe("fresh");
+    expect(merged.ids).toEqual({ "uidapi.com": { fetchedAt: 1 } });
+  });
+
+  it("leaves the age unknown when now is null", () => {
+    const { merged } = mergeCache(cache([eid("uidapi.com")]) as any, null, { now: null });
+
+    expect(merged.ids).toEqual({ "uidapi.com": {} });
+  });
+
+  it("lets a third-party EID displace a newer first-party one", () => {
+    const held = fetched([eid("liveramp.com", { matcher: "acme.com", uids: [{ id: "first-party" }] })], {
+      "liveramp.com": 300,
+    });
+    const incoming = cache([eid("liveramp.com", { matcher: "3p.example", uids: [{ id: "third-party" }] })]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 200, nonOverridingMatchers: ["acme.com"] });
+
+    expect(idOn(merged, "liveramp.com")).toBe("third-party");
+  });
+
+  it("keeps the ref in ids and copies it to refs", () => {
+    const uid2 = ref();
+    const { merged } = mergeCache(cache([eid("uidapi.com")], { refs: { "uidapi.com": uid2 } }) as any, null, {
+      now: 5,
+    });
+
+    expect(merged.ids).toEqual({ "uidapi.com": { fetchedAt: 5, ref: uid2 } });
+    expect(merged.refs).toEqual({ "uidapi.com": uid2 });
+  });
+
+  it("reads the ref from ids before refs, and from refs for a cache written before ids", () => {
+    const current = ref({ advertising_token: "current" });
+    const legacy = ref({ advertising_token: "legacy" });
+
+    expect(
+      getRefData({ ids: { "uidapi.com": { ref: current } }, refs: { "uidapi.com": legacy } }, "uidapi.com")
+    ).toEqual(current);
+    expect(getRefData({ refs: { "uidapi.com": legacy } }, "uidapi.com")).toEqual(legacy);
+  });
+
+  it("drops a source's state when it is revoked", () => {
+    const held = cache([eid("uidapi.com")], { ids: { "uidapi.com": { fetchedAt: 1, ref: ref() } } });
+
+    const { merged } = mergeCache(cache([{ source: "uidapi.com", uids: [] }]) as any, held as any, { now: 2 });
+
+    expect(merged.ids).toEqual({});
+    expect(merged.refs).toEqual({});
+  });
+});

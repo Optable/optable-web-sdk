@@ -8,6 +8,7 @@ import * as adcom from "iab-adcom";
 import { sendTargetingUpdateEvent } from "../core/events/cache-refresh";
 import { flagEnabled } from "../core/flags";
 import { debugLog } from "../core/log";
+import type { SourceState } from "../core/eid-cache";
 
 type Identifier = {
   id: string;
@@ -42,6 +43,8 @@ type TargetingResponse = {
   ab_test_id?: string;
   // Split test Assignment
   split_test_assignment?: string;
+  // Written by the cache, never sent by edge.
+  ids?: Record<string, SourceState>;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
@@ -80,6 +83,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
 
   const path = "/v2/targeting?" + searchParams.toString();
 
+  const requestedAt = Date.now();
   const response: TargetingResponse = await fetch(path, config, {
     method: "GET",
     headers: { Accept: "application/json" },
@@ -96,6 +100,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
     const stored = ls.setTargeting(response, {
       merge: !armRestrictedResolution,
       requestIds: [...req.ids, ...(req.hids ?? [])],
+      requestedAt,
     });
 
     // Report the cache, not the response: after a carry-over the two differ,

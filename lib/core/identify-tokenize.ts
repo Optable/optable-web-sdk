@@ -112,6 +112,7 @@ export async function identifyAndTokenize(
 
   try {
     debugLog("log", "tokenize");
+    const requestedAt = Date.now();
     // tokenize resolves { user, refs }, but a wrapper shim may return an
     // ortb2-shaped body; accept either rather than nesting one twice. refs
     // stays at the top level, where replaceCache reads the UID2 refresh data.
@@ -132,6 +133,7 @@ export async function identifyAndTokenize(
     const result = mergeCache(replaceCache(asCache), cached, {
       maxUidsPerEid: options.maxUidsPerEid,
       nonOverridingMatchers: options.nonOverridingMatchers,
+      now: requestedAt,
     });
     localStorage.setItem(cacheKey, JSON.stringify(result.merged));
     sendTargetingUpdateEvent(sdk.dcn, result.merged as TargetingResponse);

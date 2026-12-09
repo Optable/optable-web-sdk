@@ -110,10 +110,14 @@ function applyUid2Refresh(
     if (result.status === "success") {
       eids[idx].uids = [{ atype: AgentType.PERSON_BASED, id: result.body.advertising_token }];
       cached.refs = { ...cached.refs, [source]: result.body };
+      cached.ids = { ...cached.ids, [source]: { fetchedAt: Date.now(), ref: result.body } };
     } else {
       eids.splice(idx, 1);
       if (cached.refs) {
         delete cached.refs[source];
+      }
+      if (cached.ids) {
+        delete cached.ids[source];
       }
     }
     return true;

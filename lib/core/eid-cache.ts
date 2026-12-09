@@ -1,9 +1,10 @@
 // Merges a fresh targeting or tokenize response into a wrapper's rolling EID
 // cache. Merge rules are documented in eid-cache.md; inputs are never mutated.
 //
-// UID2 refresh material lives in the cache's refs sidecar, keyed by EID
-// source — never on the EIDs themselves. Cached EIDs are wire EIDs: every
-// consumer can hand them to bidding as-is, with nothing to strip.
+// What the cache knows about each source besides its EID lives in the ids
+// sidecar, keyed by EID source — never on the EIDs themselves. Cached EIDs are
+// wire EIDs: every consumer can hand them to bidding as-is, with nothing to
+// strip. The EIDs decide which sources exist; ids never adds one.
 
 // UID2 refresh material: the refresh response body, referenced from the
 // targeting response refs map and carried in the cache's refs sidecar.
@@ -27,11 +28,18 @@ type CachedEid = {
   }>;
 };
 
+// fetchedAt is the epoch ms of the request that resolved the source's EID;
+// absent means its age is unknown, which counts as older than any known age.
+// ref is the source's refresh material, such as a UID2 refresh response.
+type SourceState = { fetchedAt?: number; ref?: unknown };
+
 type ResolvedCache = {
   ortb2?: { user?: { data?: unknown[]; eids?: CachedEid[] } };
-  // Refresh material sidecar. On a wire targeting response the map is keyed
-  // by opaque ref keys; in the merged cache it is keyed by EID source.
+  // On a wire targeting response the map is keyed by opaque ref keys. In the
+  // cache it is keyed by EID source and copied from ids, for readers that
+  // predate ids.
   refs?: Record<string, unknown>;
+  ids?: Record<string, SourceState>;
 };
 
 type StaleUid2 = { source: string; ref: Uid2RefData };
@@ -91,7 +99,7 @@ export function resolveRefs(eids: CachedEid[], refs?: Record<string, unknown>): 
 
 // The source's ref data when the cache holds one usable for a refresh, else null.
 export function getRefData(cache: ResolvedCache | null | undefined, source: string): Uid2RefData | null {
-  const ref = cache?.refs?.[source];
+  const ref = stateOf(cache, source).ref;
   return isUid2RefData(ref) && ref.refresh_token && ref.refresh_response_key ? ref : null;
 }
 
@@ -100,6 +108,14 @@ export function isUid2Stale(cache: ResolvedCache | null | undefined, source: str
   const ref = getRefData(cache, source);
   if (!ref) return false;
   return Date.now() > (ref.refresh_from || 0);
+}
+
+// Falls back to refs for a cache written before ids, and for a wire response
+// after replaceCache, which carries refs but no ids.
+function stateOf(cache: ResolvedCache | null | undefined, source: string): SourceState {
+  const state = cache?.ids?.[source];
+  const fetchedAt = typeof state?.fetchedAt === "number" ? state.fetchedAt : undefined;
+  return { fetchedAt, ref: state?.ref ?? cache?.refs?.[source] };
 }
 
 // Normalizes a wire response into the cache format: source-keyed refs,
@@ -127,22 +143,30 @@ export function replaceCache<T extends ResolvedCache>(response: T): T {
 
 /**
  * Merges a fresh response into the cached one. Both arguments are in cache
- * format — source-keyed refs, no ext.optable.ref pointers — and so is the
- * result. The cache read back from storage already is, since setTargeting
+ * format — source-keyed refs or ids, no ext.optable.ref pointers — and so is
+ * the result. The cache read back from storage already is, since setTargeting
  * writes through replaceCache; a wire response goes through replaceCache
  * first.
  *
  * An EID whose matcher is in nonOverridingMatchers never displaces one held on
  * that source from a matcher that is not. Unset, every new EID wins its source.
+ *
+ * Between EIDs of equal standing, the newer fetchedAt wins the source. now is
+ * the fetchedAt of new EIDs that carry none, and defaults to the current time;
+ * pass the time the request was sent, so a response that lands after a newer
+ * one does not undo it. Pass null when newObj is itself a cache, so EIDs of
+ * unknown age stay that way.
  */
 export function mergeCache(
   newObj: ResolvedCache | null | undefined,
   oldObj: ResolvedCache | null | undefined,
-  options?: { maxUidsPerEid?: number; nonOverridingMatchers?: string[] }
+  options?: { maxUidsPerEid?: number; nonOverridingMatchers?: string[]; now?: number | null }
 ): { merged: ResolvedCache; staleUid2s: StaleUid2[] } {
   const oldEids = oldObj?.ortb2?.user?.eids || [];
   const newEids = newObj?.ortb2?.user?.eids || [];
   const maxUids = options?.maxUidsPerEid ?? DEFAULT_MAX_UIDS_PER_EID;
+
+  const now = options?.now === undefined ? Date.now() : options.now;
 
   const nonOverriding = new Set(options?.nonOverridingMatchers ?? []);
   const yieldsToHeld = (eid: CachedEid): boolean => !!eid.matcher && nonOverriding.has(eid.matcher);
@@ -155,39 +179,48 @@ export function mergeCache(
   });
 
   const eidMap = new Map<string, CachedEid>();
-  const refs: Record<string, Uid2RefData> = {};
+  const ids: Record<string, SourceState> = {};
+  const setState = (source: string, fetchedAt: number | null | undefined, ref: unknown) => {
+    const state: SourceState = {};
+    if (typeof fetchedAt === "number") state.fetchedAt = fetchedAt;
+    if (ref !== undefined) state.ref = ref;
+    ids[source] = state;
+  };
 
   // Every old EID is a candidate, contested sources included: the collision is
   // settled below rather than by arrival order.
   oldEids.forEach((eid) => {
     if (!eid.uids?.length) return;
     eidMap.set(eid.source, copyOf(eid));
-    const ref = getRefData(oldObj, eid.source);
-    if (ref) {
-      refs[eid.source] = ref;
-    }
+    const { fetchedAt, ref } = stateOf(oldObj, eid.source);
+    setState(eid.source, fetchedAt, ref);
   });
 
-  // New EIDs take their source, refs included: a source re-resolved without one
-  // has its stale entry dropped, and one sent with no uids is revoked. A
+  // New EIDs take their source, state included: a source re-resolved without
+  // a ref has its stale one dropped, and one sent with no uids is revoked. A
   // first-party EID yields to a third-party one held, revocation included.
+  // Between equals, a held EID fetched later stays, revocation included.
   newEids.forEach((eid) => {
     const held = eidMap.get(eid.source);
+    const incoming = stateOf(newObj, eid.source);
+    const fetchedAt = incoming.fetchedAt ?? now;
     if (held && yieldsToHeld(eid) && !yieldsToHeld(held)) return;
+    const outranksHeld = !!held && yieldsToHeld(held) && !yieldsToHeld(eid);
+    if (held && !outranksHeld && (ids[eid.source]?.fetchedAt ?? -Infinity) > (fetchedAt ?? -Infinity)) return;
 
     if (!eid.uids?.length) {
       eidMap.delete(eid.source);
-      delete refs[eid.source];
+      delete ids[eid.source];
       return;
     }
 
     eidMap.set(eid.source, copyOf(eid));
-    const ref = getRefData(newObj, eid.source);
-    if (ref) {
-      refs[eid.source] = ref;
-    } else {
-      delete refs[eid.source];
-    }
+    setState(eid.source, fetchedAt, incoming.ref);
+  });
+
+  const refs: Record<string, unknown> = {};
+  Object.entries(ids).forEach(([source, state]) => {
+    if (state.ref !== undefined) refs[source] = state.ref;
   });
 
   const mergedEids: CachedEid[] = [];
@@ -204,13 +237,13 @@ export function mergeCache(
       },
     },
     refs,
+    ids,
   };
 
-  eidMap.forEach((eid) => {
-    if (eid.source === UID2_SOURCE && isUid2Stale(merged, eid.source)) {
-      staleUid2s.push({ source: eid.source, ref: refs[eid.source] });
-    }
-  });
+  const uid2Ref = getRefData(merged, UID2_SOURCE);
+  if (uid2Ref && isUid2Stale(merged)) {
+    staleUid2s.push({ source: UID2_SOURCE, ref: uid2Ref });
+  }
 
   return { merged, staleUid2s };
 }
@@ -237,4 +270,4 @@ function stripRefPointer(uid: CachedUid): CachedUid {
 }
 
 export { UID2_SOURCE };
-export type { CachedEid, ResolvedCache, StaleUid2, Uid2RefData };
+export type { CachedEid, ResolvedCache, SourceState, StaleUid2, Uid2RefData };
