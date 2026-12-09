@@ -125,7 +125,7 @@
         }
 
         optable.instance
-          .identify(optable.SDK.eid(email), optable.SDK.cid(ppid))
+          .identify(optable.SDK.eid(email), ppid ? optable.SDK.cid(ppid) : null)
           .then(function () {
             result.innerHTML += "Sent";
           })
