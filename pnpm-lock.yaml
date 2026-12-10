@@ -15,9 +15,6 @@ importers:
       '@babel/runtime':
         specifier: ^7.27.0
         version: 7.28.6
-      '@optable/web-sdk':
-        specifier: ^0.40.0
-        version: 0.40.0
       bowser:
         specifier: ^2.12.1
         version: 2.14.1
@@ -1051,9 +1048,6 @@ packages:
 
   '@open-draft/until@2.1.0':
     resolution: {integrity: sha512-U69T3ItWHvLwGg5eJ0n3I62nWuE6ilHlmz7zM0npLBRvPRd7e6NYmg54vvRtP5mZG7kZqZCFVdsTWo7BPtBujg==}
-
-  '@optable/web-sdk@0.40.0':
-    resolution: {integrity: sha512-56t3lWTvvWYZ2VkTP5/Hh62Ojkl+qFoyao6j43tGFcGirHWsWdIb7NuyabSqPGWLSo8gFPXKr4b8j1fUJUDY0Q==}
 
   '@parcel/watcher-android-arm64@2.6.0':
     resolution: {integrity: sha512-trgpLSCKRC/huFjXX/Smh+0sWe4+YtKfktIToiMl59ghz7z+qkH6kMvNnUbLyRs9N11t8l4svSCs1+5B3rOAhA==}
@@ -4023,13 +4017,6 @@ snapshots:
       outvariant: 1.4.3
 
   '@open-draft/until@2.1.0': {}
-
-  '@optable/web-sdk@0.40.0':
-    dependencies:
-      '@babel/runtime': 7.28.6
-      iab-openrtb: 1.0.1
-      js-sha256: 0.11.1
-      regenerator-runtime: 0.13.11
 
   '@parcel/watcher-android-arm64@2.6.0':
     optional: true
