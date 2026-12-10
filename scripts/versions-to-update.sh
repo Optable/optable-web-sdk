@@ -32,8 +32,9 @@ get_versions() {
 
   local version_compare; version_compare=$(semver compare "$version" "$latest_version")
 
-  # If this update version is the latest, we update all versions
-  if [[ $version_compare -eq 1 ]]; then
+  # If this update version is the latest, we update all versions. Equal is when
+  # npm already has it, as on a re-run after publish
+  if [[ $version_compare -ge 0 ]]; then
     echo "versions=[\"$version\",\"v$major.$minor\",\"v$major\",\"latest\"]"
     return 0
   fi
