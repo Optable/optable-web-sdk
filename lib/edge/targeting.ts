@@ -40,11 +40,18 @@ type TargetingResponse = {
   resolved_ids?: string[];
   // A/B test ID
   ab_test_id?: string;
-  // Split test Assignment
+  // Split test's variant label that served the request.
   split_test_assignment?: string;
+  // Split test's slug
+  split_test?: string;
+  // Integration's slug (attached to the variant) that served the request
+  integration?: string;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
+
+
+const SPLIT_TEST_CONTROL = "test";
 
 async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise<TargetingResponse> {
   const searchParams = new URLSearchParams();
@@ -93,8 +100,18 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
       abTest?.skipResolvers?.length ||
       abTest?.matcher_override?.length
     );
+    // A held-out visitor must not keep previously cached EIDs.
+    const heldOut = response.split_test_assignment === SPLIT_TEST_CONTROL;
+    if (heldOut) {
+      ls.clearTargeting();
+      try {
+        localStorage.removeItem("OPTABLE_RESOLVED");
+      } catch {
+        // localStorage unavailable
+      }
+    }
     const stored = ls.setTargeting(response, {
-      merge: !armRestrictedResolution,
+      merge: !armRestrictedResolution && !heldOut,
       requestIds: [...req.ids, ...(req.hids ?? [])],
     });
 

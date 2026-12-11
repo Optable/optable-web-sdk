@@ -209,6 +209,38 @@ class OptablePrebidAnalytics {
   }
 
   /**
+   * Stamp the split test label from the cached targeting response on each bid
+   * as `ortb2Imp.ext.optable.splitTestAssignment`, with the split test's and
+   * integration's slugs as `splitTest` and `integration`. A label already on the bid
+   * is kept along with its slugs, and nothing is stamped when the response carries no label.
+   * @param event - The raw Prebid auctionEnd event object.
+   */
+  private stampSplitTestAssignment(event: { bidderRequests?: any[] }): void {
+    let cached: ReturnType<OptableSDK["targetingFromCache"]> | undefined;
+    try {
+      cached = this.optableInstance.targetingFromCache?.();
+    } catch {
+      return;
+    }
+    const assignment = cached?.split_test_assignment;
+    if (!assignment) return;
+    const splitTest = cached?.split_test;
+    const integration = cached?.integration;
+
+    (event?.bidderRequests || []).forEach((br: any) => {
+      (br.bids || []).forEach((b: any) => {
+        if (b.ortb2Imp?.ext?.optable?.splitTestAssignment) return;
+        b.ortb2Imp = b.ortb2Imp || {};
+        b.ortb2Imp.ext = b.ortb2Imp.ext || {};
+        b.ortb2Imp.ext.optable = b.ortb2Imp.ext.optable || {};
+        b.ortb2Imp.ext.optable.splitTestAssignment = assignment;
+        b.ortb2Imp.ext.optable.splitTest = splitTest;
+        b.ortb2Imp.ext.optable.integration = integration;
+      });
+    });
+  }
+
+  /**
    * Attach listeners to a Prebid.js instance and process any missed events.
    * This will replay past `auctionEnd` and `bidWon` events and then register live handlers.
    * @param pbjs - The Prebid.js global instance (or equivalent) to hook into.
@@ -228,6 +260,7 @@ class OptablePrebidAnalytics {
           this.pendingTimeoutBids.set(bid.auctionId, existing);
         });
       } else if (event.eventType === "auctionEnd") {
+        this.stampSplitTestAssignment(event.args);
         this.missedAuctionIds.delete(event.args.auctionId);
         this.log(`auction ${event.args.auctionId} missed (completed before hook)`);
         try {
@@ -253,6 +286,7 @@ class OptablePrebidAnalytics {
     });
     pbjs.onEvent("auctionEnd", (event: any) => {
       this.log("auctionEnd event received");
+      this.stampSplitTestAssignment(event);
       const missed = this.missedAuctionIds.has(event.auctionId);
       if (missed) {
         this.missedAuctionIds.delete(event.auctionId);
