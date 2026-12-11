@@ -16,11 +16,11 @@ localStorage.setItem("OPTABLE_RESOLVED", JSON.stringify(merged));
 
 ## Wire format and cache format
 
-A targeting response off the wire keys `refs` opaquely and points at it from `uids[0].ext.optable.ref`. The cache keys `refs` by EID `source` and carries no pointers. `replaceCache` converts one to the other. A merged cache also carries `ids`, described in [Source state](#source-state-ids).
+A targeting response off the wire keys `refs` opaquely and points at it from `uids[0].ext.optable.ref`. The cache keys `refs` by EID `source` and carries no pointers. `replaceCache` converts one to the other. Each cached source's `refs` entry also carries the cache's timers, described in [Source timers](#source-timers).
 
 `sdk.targeting()` still resolves to the wire response. The `optable-targeting:change` payload reports the cache instead, so its `ortb2.user.eids` carry no `ext.optable.ref` pointers; the event has never carried `refs`, so there was nothing to resolve them against. Conversion happens where the cache is written — `setTargeting` writes through `replaceCache`, and `mergeCache` takes and returns cache format.
 
-`setTargeting` merges rather than replaces. It stores the incoming response as sent, with `ortb2.user.eids`, `ids` and `refs` taken from `mergeCache` against what is already cached, so a session whose edge resolved fewer matchers keeps the sources it already held. Only the EID subset carries over; `audience`, `user` and every other field come from the new response alone.
+`setTargeting` merges rather than replaces. It stores the incoming response as sent, with `ortb2.user.eids` and `refs` taken from `mergeCache` against what is already cached, so a session whose edge resolved fewer matchers keeps the sources it already held. Only the EID subset carries over; `audience`, `user` and every other field come from the new response alone.
 
 The merged EID list is written whenever either side lists `eids`, so a response that lists none still picks up the cached ones, and a response revoking every cached source stores an empty list. Only when neither side lists `eids` is the response stored exactly as sent. The merge runs with no UID cap, since the cap belongs to whoever produced the response.
 
@@ -38,7 +38,7 @@ Signing out is a subset of signing in, so it merges: a session that signed in as
 
 A source carried over from the public copy is not identity-checked individually. The fold only runs on the merge path, so the stored identity has already matched the request, but `identifyAndTokenize` writes the public key without updating the `<key>:id` sibling. A source it wrote for one person can therefore survive into a merge for another, as long as the targeting identity itself has not changed. A request that does contradict the fingerprint replaces every copy, so the exposure ends there.
 
-And nothing bounds how long a carried EID survives: a source stays in the cache until the identity changes or the edge sends that source back with an empty `uids` list, so a matcher turned off on the node keeps feeding bidders until then. A max age per source would cover it and is not implemented.
+And a carried EID survives only as long as its source's `expiresAt`, when it has one (see [Source timers](#source-timers)). A source with no `expiresAt` stays until the identity changes or the edge sends that source back with an empty `uids` list, so a matcher turned off on the node keeps feeding bidders until then.
 
 `Targeting` reports what was stored rather than the response it sent, so the `optable-targeting:change` payload and the cache agree. Without that, `resolved` reads false and `ortb2` omits the carried sources whenever a response carries no EIDs of its own.
 
@@ -49,32 +49,48 @@ So anything read back out of storage is ready to merge as-is, and anything comin
 ## Merge rules
 
 - New EIDs replace cached ones with the same `source`. A new EID without `uids` evicts the cached one: the response revoked that source.
-- Except that a cached EID fetched later than the new one stays, revocation included. See [Source state](#source-state-ids).
+- Except that a cached EID fetched later than the new one stays, revocation included, and a source past its `expiresAt` is dropped from both sides first. See [Source timers](#source-timers).
 - Cached EIDs from sources absent in the new response are carried over.
 - Each EID keeps at most `maxUidsPerEid` UIDs (default 2). `setTargeting` passes `Infinity`.
 - `ortb2.user.data` comes from the new response, falling back to the cached one.
 - A source's state, ref included, comes from whichever EID was kept: the response's when it won the source, the cache's otherwise.
 - The inputs are never mutated. The merged cache is built from copies.
 
-## Source state (`ids`)
+## Source timers
 
-`ortb2.user.eids` decides which sources the cache holds. `ids` holds what the cache knows about each of them, keyed by EID `source`, and never adds a source on its own:
+Every cached source has a `refs` entry: the vendor's refresh material, if it sent any, with the cache's timers under `optable` so they never collide with vendor fields. `ortb2.user.eids` still decides which sources the cache holds; `refs` never adds one.
 
 ```json
 {
-  "ortb2": { "user": { "eids": [{ "source": "uidapi.com", "uids": [{ "id": "A4AA...", "atype": 3 }] }] } },
-  "ids": {
-    "uidapi.com": { "fetchedAt": 1796688000000, "ref": { "refresh_token": "...", "refresh_from": 1796690000000 } }
+  "ortb2": {
+    "user": {
+      "eids": [
+        { "source": "uidapi.com", "uids": [{ "id": "A4AA...", "atype": 3 }] },
+        { "source": "criteo.com", "uids": [{ "id": "crto-xyz", "atype": 1 }] }
+      ]
+    }
   },
-  "refs": { "uidapi.com": { "refresh_token": "...", "refresh_from": 1796690000000 } }
+  "refs": {
+    "uidapi.com": {
+      "advertising_token": "A4AA...",
+      "refresh_token": "...",
+      "refresh_from": 1796690000000,
+      "refresh_expires": 1799280000000,
+      "identity_expires": 1796774400000,
+      "optable": { "fetchedAt": 1796688000000, "refreshAt": 1796690000000, "expiresAt": 1799280000000 }
+    },
+    "criteo.com": { "optable": { "fetchedAt": 1796688000000 } }
+  }
 }
 ```
 
 - `fetchedAt` is the epoch ms of the request that resolved the source's EID. `mergeCache` takes it from its `now` option, which defaults to the current time; `Targeting` and `identifyAndTokenize` pass the time the request was sent, and a UID2 refresh sets it when it rewrites the token.
-- `ref` is the source's refresh material. `refs` is a copy of it, kept for readers that predate `ids`, and goes away in a major release.
-- When two EIDs for one source have the same matcher standing, the later `fetchedAt` wins. A response that lands after a later request's write therefore cannot undo it. An EID with no `fetchedAt`, written before `ids` existed, loses to any EID of known age. Non-overriding matchers are settled first, so a third-party EID still displaces a first-party one regardless of age.
+- `refreshAt` is when the source should be fetched again, and `expiresAt` is when it stops being served.
+- Timers already under `optable` on a ref, as edge can send them, win. Missing ones are read from the vendor's material: UID2's `refresh_from` and `refresh_expires`. A UID2 entry lives until its refresh token expires, since a refresh can restore it until then. Another vendor's timers belong in `vendorTimes`, not in the merge.
+- A source past its `expiresAt` is dropped, EID and refs entry together, before a merge and on every read that hands EIDs to bidding: `LocalStorage.getTargeting`, the RTD module and `pubProvidedId` all apply `withoutExpired`. A source with no `expiresAt` never expires on its own.
+- When two EIDs for one source have the same matcher standing, the later `fetchedAt` wins. A response that lands after a later request's write therefore cannot undo it. An EID with no `fetchedAt`, written before timers existed, loses to any EID of known age. Non-overriding matchers are settled first, so a third-party EID still displaces a first-party one regardless of age.
 - Pass `now: null` when merging one cache into another, as `setTargeting` does to fold its copies, so EIDs of unknown age stay that way instead of looking newest.
-- A cache written before `ids` has its refs read from `refs`, so nothing is lost on upgrade.
+- `getRefData` returns the vendor's material without `optable`, so a UID2 refresh sends the operator exactly what it issued.
 
 ```typescript
 const requestedAt = Date.now();
@@ -96,7 +112,7 @@ Listing a publisher's own domains is what lets a targeting call resolved with `s
 
 ## UID2 refresh material
 
-`replaceCache` validates the refresh material a response points at and keys it by EID `source`, dropping the `ext.optable.ref` pointers. `mergeCache` then carries those entries across merges and returns sources past their `refresh_from` as `staleUid2s` (`{ source, ref }` pairs); pass them to the [UID2 refresh addon](../addons/uid2-refresh.md)'s `refreshStaleUid2s(config, staleUid2s)` to refresh each and apply the outcome to the cache. On a page that merges no response, there is no such list; the addon's `refreshStaleUid2sFromCache(config)` reads the stored cache instead and refreshes what it finds.
+`replaceCache` keys the refresh material a response points at by EID `source`, whichever vendor sent it, dropping the `ext.optable.ref` pointers. `mergeCache` then carries those entries across merges and returns sources past their `refresh_from` as `staleUid2s` (`{ source, ref }` pairs); pass them to the [UID2 refresh addon](../addons/uid2-refresh.md)'s `refreshStaleUid2s(config, staleUid2s)` to refresh each and apply the outcome to the cache. On a page that merges no response, there is no such list; the addon's `refreshStaleUid2sFromCache(config)` reads the stored cache instead and refreshes what it finds.
 
 A source's ref follows its EID: replaced when the source is re-resolved, dropped when it is evicted or the new response carries no ref for it.
 
@@ -104,12 +120,16 @@ Caches written by earlier wrappers carried refresh material as `_ref` on the EID
 
 ## API
 
-| Export          | Signature                                              | Description                                                          |
-| --------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `mergeCache`    | `(newObj, oldObj, options?) => { merged, staleUid2s }` | Merge a fresh response into the cached one. Both in cache format.    |
-| `replaceCache`  | `(response) => response`                               | Convert a wire response to cache format. Idempotent.                 |
-| `resolveRefs`   | `(eids, refs?) => Record<string, Uid2RefData>`         | Build a source-keyed refs map from a response's opaque-keyed one.    |
-| `getRefData`    | `(cache, source) => Uid2RefData \| null`               | The source's ref when it can drive a refresh.                        |
-| `isUid2Stale`   | `(cache, source?) => boolean`                          | True when the source's ref is past `refresh_from`. Defaults to UID2. |
-| `isUid2RefData` | `(value) => value is Uid2RefData`                      | Shape guard for refresh material.                                    |
-| `UID2_SOURCE`   | `"uidapi.com"`                                         | The EID source UID2 refresh material is keyed under.                 |
+| Export           | Signature                                              | Description                                                          |
+| ---------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `mergeCache`     | `(newObj, oldObj, options?) => { merged, staleUid2s }` | Merge a fresh response into the cached one. Both in cache format.    |
+| `replaceCache`   | `(response) => response`                               | Convert a wire response to cache format. Idempotent.                 |
+| `resolveRefs`    | `(eids, refs?) => Record<string, object>`              | Build a source-keyed refs map from a response's opaque-keyed one.    |
+| `getRefData`     | `(cache, source) => Uid2RefData \| null`               | The source's ref when it can drive a refresh.                        |
+| `isUid2Stale`    | `(cache, source?) => boolean`                          | True when the source's ref is past `refresh_from`. Defaults to UID2. |
+| `isUid2RefData`  | `(value) => value is Uid2RefData`                      | Shape guard for refresh material.                                    |
+| `refTimes`       | `(ref) => RefTimes`                                    | A refs entry's timers: set under `optable`, else the vendor's.       |
+| `stampRef`       | `(ref, fetchedAt) => SourceRef`                        | The refs entry to store for a source, timers under `optable`.        |
+| `isExpired`      | `(cache, source, now?) => boolean`                     | True when the source is past its `expiresAt`.                        |
+| `withoutExpired` | `(cache, now?) => cache`                               | Drop expired sources and their refs entries. Same object if none.    |
+| `UID2_SOURCE`    | `"uidapi.com"`                                         | The EID source UID2 refresh material is keyed under.                 |

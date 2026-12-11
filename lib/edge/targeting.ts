@@ -8,7 +8,6 @@ import * as adcom from "iab-adcom";
 import { sendTargetingUpdateEvent } from "../core/events/cache-refresh";
 import { flagEnabled } from "../core/flags";
 import { debugLog } from "../core/log";
-import type { SourceState } from "../core/eid-cache";
 
 type Identifier = {
   id: string;
@@ -43,8 +42,6 @@ type TargetingResponse = {
   ab_test_id?: string;
   // Split test Assignment
   split_test_assignment?: string;
-  // Written by the cache, never sent by edge.
-  ids?: Record<string, SourceState>;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";

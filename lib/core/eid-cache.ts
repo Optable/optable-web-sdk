@@ -1,10 +1,10 @@
 // Merges a fresh targeting or tokenize response into a wrapper's rolling EID
 // cache. Merge rules are documented in eid-cache.md; inputs are never mutated.
 //
-// What the cache knows about each source besides its EID lives in the ids
+// What the cache knows about each source besides its EID lives in the refs
 // sidecar, keyed by EID source — never on the EIDs themselves. Cached EIDs are
 // wire EIDs: every consumer can hand them to bidding as-is, with nothing to
-// strip. The EIDs decide which sources exist; ids never adds one.
+// strip. The EIDs decide which sources exist; refs never adds one.
 
 // UID2 refresh material: the refresh response body, referenced from the
 // targeting response refs map and carried in the cache's refs sidecar.
@@ -28,18 +28,21 @@ type CachedEid = {
   }>;
 };
 
-// fetchedAt is the epoch ms of the request that resolved the source's EID;
-// absent means its age is unknown, which counts as older than any known age.
-// ref is the source's refresh material, such as a UID2 refresh response.
-type SourceState = { fetchedAt?: number; ref?: unknown };
+// The cache's timers for a source, in epoch ms. fetchedAt is when the request
+// that resolved its EID was sent; absent means its age is unknown, which counts
+// as older than any known age. Past refreshAt the source should be fetched
+// again; past expiresAt it is no longer served.
+type RefTimes = { fetchedAt?: number; refreshAt?: number; expiresAt?: number };
+
+// A source's refs entry: the vendor's refresh material, if any, with the
+// cache's timers under optable so they never collide with vendor fields.
+type SourceRef = Record<string, unknown> & { optable?: RefTimes };
 
 type ResolvedCache = {
   ortb2?: { user?: { data?: unknown[]; eids?: CachedEid[] } };
-  // On a wire targeting response the map is keyed by opaque ref keys. In the
-  // cache it is keyed by EID source and copied from ids, for readers that
-  // predate ids.
+  // On a wire targeting response the map is keyed by opaque ref keys; in the
+  // cache it is keyed by EID source and holds a SourceRef per cached source.
   refs?: Record<string, unknown>;
-  ids?: Record<string, SourceState>;
 };
 
 type StaleUid2 = { source: string; ref: Uid2RefData };
@@ -69,14 +72,18 @@ export function isUid2RefData(value: unknown): value is Uid2RefData {
   );
 }
 
-// The validated ref data an EID points at via uids[0].ext.optable.ref.
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+// The ref an EID points at via uids[0].ext.optable.ref, whichever vendor's it is.
 // Own-property lookup only: an inherited key like "constructor" must not resolve.
-function refFor(eid: CachedEid, refs?: Record<string, unknown>): Uid2RefData | undefined {
+function refFor(eid: CachedEid, refs?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!refs) return undefined;
   const refKey = eid.uids?.[0]?.ext?.optable?.ref;
   if (refKey === undefined || !Object.prototype.hasOwnProperty.call(refs, refKey)) return undefined;
   const ref = refs[refKey];
-  return isUid2RefData(ref) ? ref : undefined;
+  return isRecord(ref) ? ref : undefined;
 }
 
 // Builds the cache's source-keyed refs sidecar from a response's EIDs and its
@@ -84,8 +91,11 @@ function refFor(eid: CachedEid, refs?: Record<string, unknown>): Uid2RefData | u
 //
 // One entry per source, where the opaque keying could hold several: the last
 // EID for a source wins, matching which one mergeCache keeps.
-export function resolveRefs(eids: CachedEid[], refs?: Record<string, unknown>): Record<string, Uid2RefData> {
-  const bySource: Record<string, Uid2RefData> = {};
+export function resolveRefs(
+  eids: CachedEid[],
+  refs?: Record<string, unknown>
+): Record<string, Record<string, unknown>> {
+  const bySource: Record<string, Record<string, unknown>> = {};
   eids.forEach((eid) => {
     const ref = refFor(eid, refs);
     if (ref) {
@@ -97,10 +107,13 @@ export function resolveRefs(eids: CachedEid[], refs?: Record<string, unknown>): 
   return bySource;
 }
 
-// The source's ref data when the cache holds one usable for a refresh, else null.
+// The source's ref data when the cache holds one usable for a refresh, else
+// null. Returned as the vendor sent it, without the cache's timers.
 export function getRefData(cache: ResolvedCache | null | undefined, source: string): Uid2RefData | null {
-  const ref = stateOf(cache, source).ref;
-  return isUid2RefData(ref) && ref.refresh_token && ref.refresh_response_key ? ref : null;
+  const ref = refOf(cache, source);
+  if (!isUid2RefData(ref) || !ref.refresh_token || !ref.refresh_response_key) return null;
+  const { optable: _timers, ...material } = ref as Uid2RefData & { optable?: RefTimes };
+  return material;
 }
 
 // UID2 tokens carry a refresh_from timestamp; past it they need refreshing.
@@ -110,12 +123,76 @@ export function isUid2Stale(cache: ResolvedCache | null | undefined, source: str
   return Date.now() > (ref.refresh_from || 0);
 }
 
-// Falls back to refs for a cache written before ids, and for a wire response
-// after replaceCache, which carries refs but no ids.
-function stateOf(cache: ResolvedCache | null | undefined, source: string): SourceState {
-  const state = cache?.ids?.[source];
-  const fetchedAt = typeof state?.fetchedAt === "number" ? state.fetchedAt : undefined;
-  return { fetchedAt, ref: state?.ref ?? cache?.refs?.[source] };
+function refOf(cache: ResolvedCache | null | undefined, source: string): SourceRef | undefined {
+  const refs = cache?.refs;
+  if (!refs || !Object.prototype.hasOwnProperty.call(refs, source)) return undefined;
+  const ref = refs[source];
+  return isRecord(ref) ? ref : undefined;
+}
+
+const timeOf = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined);
+
+// Timers a vendor's own refresh material carries. UID2 is the only vendor that
+// sends any today; another one's belongs here rather than in the merge. A UID2
+// entry lives until its refresh token expires, since until then a refresh can
+// still restore it.
+function vendorTimes(ref: Record<string, unknown>): RefTimes {
+  if (isUid2RefData(ref)) return { refreshAt: ref.refresh_from, expiresAt: ref.refresh_expires };
+  return {};
+}
+
+// Timers set under optable, by edge or by an earlier write, win over the
+// vendor's, which only fill in what is missing.
+export function refTimes(ref: unknown): RefTimes {
+  if (!isRecord(ref)) return {};
+  const set: Record<string, unknown> = isRecord(ref.optable) ? ref.optable : {};
+  const vendor = vendorTimes(ref);
+  return {
+    fetchedAt: timeOf(set.fetchedAt),
+    refreshAt: timeOf(set.refreshAt) ?? vendor.refreshAt,
+    expiresAt: timeOf(set.expiresAt) ?? vendor.expiresAt,
+  };
+}
+
+/**
+ * The refs entry stored for a source resolved at fetchedAt: the vendor's
+ * material, if any, with every known timer under optable. A writer that
+ * replaces a source's material, such as a UID2 refresh, rebuilds the entry
+ * through this so the timers follow the new material.
+ */
+export function stampRef(ref: unknown, fetchedAt: number | null | undefined): SourceRef {
+  const base = isRecord(ref) ? ref : {};
+  const { refreshAt, expiresAt } = refTimes(base);
+  const optable: RefTimes = {};
+  if (typeof fetchedAt === "number") optable.fetchedAt = fetchedAt;
+  if (refreshAt !== undefined) optable.refreshAt = refreshAt;
+  if (expiresAt !== undefined) optable.expiresAt = expiresAt;
+  return { ...base, optable };
+}
+
+export function isExpired(cache: ResolvedCache | null | undefined, source: string, now: number = Date.now()): boolean {
+  const { expiresAt } = refTimes(refOf(cache, source));
+  return expiresAt !== undefined && expiresAt <= now;
+}
+
+/**
+ * Drops every source past its expiresAt, refs entry included. Returns the cache
+ * itself when nothing expired. Readers that hand EIDs to bidding apply it, since
+ * a stored cache can outlive its sources between writes.
+ */
+export function withoutExpired<T extends ResolvedCache>(cache: T, now?: number): T;
+export function withoutExpired<T extends ResolvedCache>(cache: T | null, now?: number): T | null;
+export function withoutExpired<T extends ResolvedCache>(cache: T | null, now: number = Date.now()): T | null {
+  const eids = cache?.ortb2?.user?.eids;
+  if (!cache || !eids?.some((eid) => isExpired(cache, eid.source, now))) return cache;
+
+  const refs = { ...cache.refs };
+  const live = eids.filter((eid) => {
+    if (!isExpired(cache, eid.source, now)) return true;
+    delete refs[eid.source];
+    return false;
+  });
+  return { ...cache, ortb2: { ...cache.ortb2, user: { ...cache.ortb2?.user, eids: live } }, refs };
 }
 
 // Normalizes a wire response into the cache format: source-keyed refs,
@@ -143,8 +220,8 @@ export function replaceCache<T extends ResolvedCache>(response: T): T {
 
 /**
  * Merges a fresh response into the cached one. Both arguments are in cache
- * format — source-keyed refs or ids, no ext.optable.ref pointers — and so is
- * the result. The cache read back from storage already is, since setTargeting
+ * format — source-keyed refs, no ext.optable.ref pointers — and so is the
+ * result. The cache read back from storage already is, since setTargeting
  * writes through replaceCache; a wire response goes through replaceCache
  * first.
  *
@@ -156,6 +233,8 @@ export function replaceCache<T extends ResolvedCache>(response: T): T {
  * pass the time the request was sent, so a response that lands after a newer
  * one does not undo it. Pass null when newObj is itself a cache, so EIDs of
  * unknown age stay that way.
+ *
+ * Sources past their expiresAt are dropped from both sides before the merge.
  */
 export function mergeCache(
   newObj: ResolvedCache | null | undefined,
@@ -166,7 +245,8 @@ export function mergeCache(
   const newEids = newObj?.ortb2?.user?.eids || [];
   const maxUids = options?.maxUidsPerEid ?? DEFAULT_MAX_UIDS_PER_EID;
 
-  const now = options?.now === undefined ? Date.now() : options.now;
+  const clock = Date.now();
+  const now = options?.now === undefined ? clock : options.now;
 
   const nonOverriding = new Set(options?.nonOverridingMatchers ?? []);
   const yieldsToHeld = (eid: CachedEid): boolean => !!eid.matcher && nonOverriding.has(eid.matcher);
@@ -179,48 +259,41 @@ export function mergeCache(
   });
 
   const eidMap = new Map<string, CachedEid>();
-  const ids: Record<string, SourceState> = {};
-  const setState = (source: string, fetchedAt: number | null | undefined, ref: unknown) => {
-    const state: SourceState = {};
-    if (typeof fetchedAt === "number") state.fetchedAt = fetchedAt;
-    if (ref !== undefined) state.ref = ref;
-    ids[source] = state;
-  };
+  const refs: Record<string, SourceRef> = {};
 
   // Every old EID is a candidate, contested sources included: the collision is
   // settled below rather than by arrival order.
   oldEids.forEach((eid) => {
-    if (!eid.uids?.length) return;
+    if (!eid.uids?.length || isExpired(oldObj, eid.source, clock)) return;
     eidMap.set(eid.source, copyOf(eid));
-    const { fetchedAt, ref } = stateOf(oldObj, eid.source);
-    setState(eid.source, fetchedAt, ref);
+    const ref = refOf(oldObj, eid.source);
+    refs[eid.source] = stampRef(ref, refTimes(ref).fetchedAt);
   });
 
-  // New EIDs take their source, state included: a source re-resolved without
-  // a ref has its stale one dropped, and one sent with no uids is revoked. A
-  // first-party EID yields to a third-party one held, revocation included.
-  // Between equals, a held EID fetched later stays, revocation included.
+  // New EIDs take their source, refs entry included: a source re-resolved
+  // without vendor material has its stale material dropped, and one sent with
+  // no uids is revoked. A first-party EID yields to a third-party one held,
+  // revocation included. Between equals, a held EID fetched later stays,
+  // revocation included.
   newEids.forEach((eid) => {
+    if (isExpired(newObj, eid.source, clock)) return;
     const held = eidMap.get(eid.source);
-    const incoming = stateOf(newObj, eid.source);
-    const fetchedAt = incoming.fetchedAt ?? now;
+    const ref = refOf(newObj, eid.source);
+    const fetchedAt = refTimes(ref).fetchedAt ?? now;
     if (held && yieldsToHeld(eid) && !yieldsToHeld(held)) return;
     const outranksHeld = !!held && yieldsToHeld(held) && !yieldsToHeld(eid);
-    if (held && !outranksHeld && (ids[eid.source]?.fetchedAt ?? -Infinity) > (fetchedAt ?? -Infinity)) return;
+    if (held && !outranksHeld && (refs[eid.source]?.optable?.fetchedAt ?? -Infinity) > (fetchedAt ?? -Infinity)) {
+      return;
+    }
 
     if (!eid.uids?.length) {
       eidMap.delete(eid.source);
-      delete ids[eid.source];
+      delete refs[eid.source];
       return;
     }
 
     eidMap.set(eid.source, copyOf(eid));
-    setState(eid.source, fetchedAt, incoming.ref);
-  });
-
-  const refs: Record<string, unknown> = {};
-  Object.entries(ids).forEach(([source, state]) => {
-    if (state.ref !== undefined) refs[source] = state.ref;
+    refs[eid.source] = stampRef(ref, fetchedAt);
   });
 
   const mergedEids: CachedEid[] = [];
@@ -237,7 +310,6 @@ export function mergeCache(
       },
     },
     refs,
-    ids,
   };
 
   const uid2Ref = getRefData(merged, UID2_SOURCE);
@@ -270,4 +342,4 @@ function stripRefPointer(uid: CachedUid): CachedUid {
 }
 
 export { UID2_SOURCE };
-export type { CachedEid, ResolvedCache, SourceState, StaleUid2, Uid2RefData };
+export type { CachedEid, RefTimes, ResolvedCache, SourceRef, StaleUid2, Uid2RefData };
