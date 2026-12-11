@@ -235,7 +235,12 @@ describe("identifyAndTokenize - failure paths and options", () => {
     await identifyAndTokenize(sdk, "abc123");
 
     const cache = JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") || "null");
-    expect(cache.refs).toEqual({ "uidapi.com": ref });
+    expect(cache.refs).toEqual({
+      "uidapi.com": {
+        ...ref,
+        optable: { fetchedAt: expect.any(Number), refreshAt: ref.refresh_from, expiresAt: ref.refresh_expires },
+      },
+    });
     expect(cache.ortb2.user.eids[0].uids[0].ext).toBeUndefined();
   });
 });

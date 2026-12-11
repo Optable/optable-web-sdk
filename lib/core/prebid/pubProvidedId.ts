@@ -1,4 +1,4 @@
-import { withoutLegacyRef } from "../eid-cache";
+import { withoutExpired, withoutLegacyRef } from "../eid-cache";
 import { debugLog } from "../log";
 
 // Delivers cached EIDs to prebid through the pubProvidedId user-id submodule,
@@ -31,7 +31,7 @@ const REFRESHED_ALL_KEY = "__optableRefreshedAllUserIds";
 
 function cachedEids(cacheKey: string): Eid[] {
   try {
-    const resolved = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    const resolved = withoutExpired(JSON.parse(localStorage.getItem(cacheKey) || "null"));
     return resolved?.ortb2?.user?.eids || [];
   } catch {
     return [];

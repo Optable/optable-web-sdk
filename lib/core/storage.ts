@@ -1,6 +1,6 @@
 import { sha256 } from "js-sha256";
 import { SiteResponse } from "../edge/site";
-import { mergeCache, replaceCache } from "./eid-cache";
+import { mergeCache, replaceCache, withoutExpired } from "./eid-cache";
 import type { ResolvedCache } from "./eid-cache";
 import type { ResolvedConfig } from "../config";
 import type { TargetingResponse } from "../edge/targeting";
@@ -26,7 +26,7 @@ const passportRequestId = "__passport__";
 // never written to storage.
 type Identity = { visitor: string; ids: string[] };
 
-type SetTargetingOptions = { merge?: boolean; requestIds?: string[] };
+type SetTargetingOptions = { merge?: boolean; requestIds?: string[]; requestedAt?: number };
 
 class LocalStorage {
   private passportKeys: StorageKeys;
@@ -107,12 +107,14 @@ class LocalStorage {
 
   getTargeting(): TargetingResponse | null {
     const raw = this.readStorageKeys(this.targetingKeys);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? withoutExpired(JSON.parse(raw) as TargetingResponse) : null;
   }
 
   // merge carries cached EIDs forward for sources the response omits. Callers
   // that changed which matchers ran, such as an A/B arm, must pass false.
   // requestIds identifies who the response was resolved for; see identityOf.
+  // requestedAt is the fetchedAt of the response's EIDs, so one that lands
+  // after a newer write does not undo it.
   // Returns what was stored, so a caller can report the cache rather than the
   // response it sent.
   setTargeting(targeting: TargetingResponse, options?: SetTargetingOptions): TargetingResponse;
@@ -127,7 +129,7 @@ class LocalStorage {
     const cached = this.storedIdentity();
     const identity = this.identityOf(options.requestIds ?? []);
     const merging = options.merge !== false && LocalStorage.sameIdentity(cached, identity);
-    const next = merging ? this.mergeOntoCache(incoming) : LocalStorage.dropRevoked(incoming);
+    const next = this.mergeOntoCache(incoming, merging ? this.cachedForMerge() : null, options.requestedAt);
 
     // A merged cache holds both identities' sources, so the stored identity
     // has to name both. Keeping only the new ids would let signed in as A,
@@ -143,21 +145,6 @@ class LocalStorage {
       this.setID5Signature(targeting);
     }
     return next as TargetingResponse;
-  }
-
-  // A source sent with no uids is a revocation, which mergeCache acts on. The
-  // replace path has no cache to act against, so drop it here or it is stored
-  // as an EID that enriches nothing.
-  private static dropRevoked(cache: ResolvedCache): ResolvedCache {
-    const eids = cache.ortb2?.user?.eids;
-    if (!eids?.some((eid) => !eid.uids?.length)) {
-      return cache;
-    }
-
-    return {
-      ...cache,
-      ortb2: { ...cache.ortb2, user: { ...cache.ortb2?.user, eids: eids.filter((eid) => eid.uids?.length) } },
-    };
   }
 
   // Who a response was resolved for: the passport visitor id, plus one digest
@@ -213,7 +200,7 @@ class LocalStorage {
     for (const copy of this.getTargetingCopies() as ResolvedCache[]) {
       // A copy can still hold wire format; replaceCache is idempotent.
       const next = replaceCache(copy);
-      cached = cached ? mergeCache(next, cached, { maxUidsPerEid: Infinity }).merged : next;
+      cached = cached ? mergeCache(next, cached, { maxUidsPerEid: Infinity, now: null }).merged : next;
     }
 
     return cached;
@@ -221,9 +208,8 @@ class LocalStorage {
 
   // Keeps EIDs for sources the response omits, so an edge that resolved fewer
   // matchers does not cost bid density. Only the EID subset carries over.
-  private mergeOntoCache(incoming: ResolvedCache): ResolvedCache {
-    const cached = this.cachedForMerge();
-
+  // With no cache, this still drops revoked sources and dates the rest.
+  private mergeOntoCache(incoming: ResolvedCache, cached: ResolvedCache | null, requestedAt?: number): ResolvedCache {
     // Neither side listing eids means there is nothing to merge, so the
     // response stands as sent rather than gaining an empty list.
     if (!incoming.ortb2?.user?.eids && !cached?.ortb2?.user?.eids) {
@@ -232,34 +218,12 @@ class LocalStorage {
 
     // Infinity because the cap belongs to whoever wrote the response, not to
     // this write path: mergeCache would otherwise trim every EID to 2 UIDs.
-    const { merged } = mergeCache(incoming, cached, { maxUidsPerEid: Infinity });
-    const eids = merged.ortb2?.user?.eids ?? [];
+    const { merged } = mergeCache(incoming, cached, { maxUidsPerEid: Infinity, now: requestedAt });
     return {
       ...incoming,
-      ortb2: { ...incoming.ortb2, user: { ...incoming.ortb2?.user, eids } },
-      refs: this.mergeRefs(eids, incoming, cached),
+      ortb2: { ...incoming.ortb2, user: { ...incoming.ortb2?.user, eids: merged.ortb2?.user?.eids ?? [] } },
+      refs: merged.refs,
     };
-  }
-
-  // mergeCache rebuilds refs through getRefData, which keeps UID2 entries only.
-  // Re-derive them so any other ref survives: a source the response re-sent
-  // takes that response's ref, a carried-over one keeps the cached ref.
-  private mergeRefs(
-    eids: { source: string }[],
-    incoming: ResolvedCache,
-    cached: ResolvedCache | null
-  ): Record<string, unknown> {
-    const resent = new Set((incoming.ortb2?.user?.eids ?? []).map((eid) => eid.source));
-    const refs: Record<string, unknown> = {};
-
-    for (const { source } of eids) {
-      const ref = (resent.has(source) ? incoming.refs : cached?.refs)?.[source];
-      if (ref !== undefined) {
-        refs[source] = ref;
-      }
-    }
-
-    return refs;
   }
 
   // The private key is in both lists, and the public key can be unset.

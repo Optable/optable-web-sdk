@@ -1,4 +1,13 @@
-import { getRefData, isUid2Stale, mergeCache, replaceCache, resolveRefs } from "./eid-cache";
+import {
+  getRefData,
+  isExpired,
+  isUid2Stale,
+  mergeCache,
+  replaceCache,
+  resolveRefs,
+  stampRef,
+  withoutExpired,
+} from "./eid-cache";
 
 const ref = (over: Record<string, unknown> = {}) => ({
   advertising_token: "adv",
@@ -38,12 +47,17 @@ describe("resolveRefs", () => {
     expect(resolveRefs([eid("uidapi.com")] as any)).toEqual({});
   });
 
-  it("ignores malformed and inherited-key refs", () => {
+  it("ignores non-object and inherited-key refs", () => {
     const bySource = resolveRefs(
       [refEid("uidapi.com", "0"), refEid("id5-sync.com", "constructor")] as any,
-      { "0": { refresh_token: "rt" } } as any
+      { "0": "not-an-object" } as any
     );
     expect(bySource).toEqual({});
+  });
+
+  it("keeps another vendor's ref, not only UID2's", () => {
+    const id5 = { signature: "sig", original_uid: "o" };
+    expect(resolveRefs([refEid("id5-sync.com", "0")] as any, { "0": id5 })).toEqual({ "id5-sync.com": id5 });
   });
 });
 
@@ -369,5 +383,137 @@ describe("mergeCache - first-party revocation", () => {
 
     expect(sources(merged)).toEqual([]);
     expect(getRefData(merged, "uidapi.com")).toBeNull();
+  });
+});
+
+describe("mergeCache - refs timers", () => {
+  const idOn = (merged: unknown, source: string) =>
+    (merged as any).ortb2?.user?.eids?.find((e: any) => e.source === source)?.uids?.[0]?.id;
+  const fetched = (eids: unknown[], at: Record<string, number>) =>
+    cache(eids, {
+      refs: Object.fromEntries(Object.entries(at).map(([s, fetchedAt]) => [s, { optable: { fetchedAt } }])),
+    });
+
+  it("dates new EIDs with now and keeps the fetchedAt of carried ones", () => {
+    const held = fetched([eid("id5-sync.com")], { "id5-sync.com": 100 });
+    const incoming = cache([eid("criteo.com")]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 200 });
+
+    expect(merged.refs).toEqual({
+      "id5-sync.com": { optable: { fetchedAt: 100 } },
+      "criteo.com": { optable: { fetchedAt: 200 } },
+    });
+  });
+
+  it("keeps a held EID from a newer request over a late response, revocation included", () => {
+    const held = fetched([eid("criteo.com", { uids: [{ id: "newer" }] }), eid("id5-sync.com")], {
+      "criteo.com": 300,
+      "id5-sync.com": 300,
+    });
+    const incoming = cache([eid("criteo.com", { uids: [{ id: "older" }] }), { source: "id5-sync.com", uids: [] }]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 200 });
+
+    expect(idOn(merged, "criteo.com")).toBe("newer");
+    expect(idOn(merged, "id5-sync.com")).toBe("id5-sync.com-id");
+  });
+
+  it("lets an EID of known age replace one of unknown age", () => {
+    const held = cache([eid("criteo.com", { uids: [{ id: "legacy" }] })]);
+    const incoming = cache([eid("criteo.com", { uids: [{ id: "fresh" }] })]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 1 });
+
+    expect(idOn(merged, "criteo.com")).toBe("fresh");
+  });
+
+  it("leaves the age unknown when now is null", () => {
+    const { merged } = mergeCache(cache([eid("criteo.com")]) as any, null, { now: null });
+
+    expect(merged.refs).toEqual({ "criteo.com": { optable: {} } });
+  });
+
+  it("lets a third-party EID displace a newer first-party one", () => {
+    const held = fetched([eid("liveramp.com", { matcher: "acme.com", uids: [{ id: "first-party" }] })], {
+      "liveramp.com": 300,
+    });
+    const incoming = cache([eid("liveramp.com", { matcher: "3p.example", uids: [{ id: "third-party" }] })]);
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 200, nonOverridingMatchers: ["acme.com"] });
+
+    expect(idOn(merged, "liveramp.com")).toBe("third-party");
+  });
+
+  it("reads UID2's timers from its refresh material and returns the material without them", () => {
+    const uid2 = ref();
+    const { merged } = mergeCache(cache([eid("uidapi.com")], { refs: { "uidapi.com": uid2 } }) as any, null, {
+      now: 5,
+    });
+
+    expect(merged.refs).toEqual({
+      "uidapi.com": {
+        ...uid2,
+        optable: { fetchedAt: 5, refreshAt: uid2.refresh_from, expiresAt: uid2.refresh_expires },
+      },
+    });
+    expect(getRefData(merged, "uidapi.com")).toEqual(uid2);
+  });
+
+  it("prefers timers set under optable over the vendor's", () => {
+    const uid2 = { ...ref(), optable: { expiresAt: 42 } };
+    expect(stampRef(uid2, 1).optable).toEqual({ fetchedAt: 1, refreshAt: uid2.refresh_from, expiresAt: 42 });
+  });
+
+  it("drops a held source past its expiresAt before merging", () => {
+    const held = cache([eid("criteo.com"), eid("id5-sync.com")], {
+      refs: { "criteo.com": { optable: { fetchedAt: 1, expiresAt: Date.now() - 1 } } },
+    });
+
+    const { merged } = mergeCache(null, held as any);
+
+    expect(merged.ortb2?.user?.eids?.map((e) => e.source)).toEqual(["id5-sync.com"]);
+    expect(merged.refs?.["criteo.com"]).toBeUndefined();
+  });
+
+  it("ignores a new EID that arrives already expired", () => {
+    const held = fetched([eid("criteo.com", { uids: [{ id: "held" }] })], { "criteo.com": 1 });
+    const incoming = cache([eid("criteo.com", { uids: [{ id: "expired" }] })], {
+      refs: { "criteo.com": { optable: { expiresAt: Date.now() - 1 } } },
+    });
+
+    const { merged } = mergeCache(incoming as any, held as any, { now: 2 });
+
+    expect(idOn(merged, "criteo.com")).toBe("held");
+  });
+
+  it("drops a source's refs entry when it is revoked", () => {
+    const held = fetched([eid("criteo.com")], { "criteo.com": 1 });
+
+    const { merged } = mergeCache(cache([{ source: "criteo.com", uids: [] }]) as any, held as any, { now: 2 });
+
+    expect(merged.refs).toEqual({});
+  });
+});
+
+describe("withoutExpired", () => {
+  it("drops sources past expiresAt with their refs entry and returns the cache itself otherwise", () => {
+    const live = cache([eid("criteo.com")], { refs: { "criteo.com": { optable: { expiresAt: 200 } } } });
+
+    expect(withoutExpired(live as any, 100)).toBe(live);
+    expect(isExpired(live as any, "criteo.com", 200)).toBe(true);
+
+    const pruned = withoutExpired(live as any, 200);
+    expect(pruned.ortb2?.user?.eids).toEqual([]);
+    expect(pruned.refs).toEqual({});
+  });
+
+  it("never expires a source with no expiresAt", () => {
+    const c = cache([eid("criteo.com")], { refs: { "criteo.com": { optable: { fetchedAt: 1 } } } });
+    expect(withoutExpired(c as any, Number.MAX_SAFE_INTEGER)).toBe(c);
+  });
+
+  it("passes null through", () => {
+    expect(withoutExpired(null)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { AgentType } from "iab-adcom";
 import type { ResolvedConfig } from "../config";
-import { getRefData, isUid2RefData, isUid2Stale, UID2_SOURCE } from "../core/eid-cache";
+import { getRefData, isUid2RefData, isUid2Stale, stampRef, UID2_SOURCE } from "../core/eid-cache";
 import type { ResolvedCache, StaleUid2, Uid2RefData } from "../core/eid-cache";
 import { LocalStorage } from "../core/storage";
 import { sendTargetingUpdateEvent } from "../core/events/cache-refresh";
@@ -109,7 +109,7 @@ function applyUid2Refresh(
 
     if (result.status === "success") {
       eids[idx].uids = [{ atype: AgentType.PERSON_BASED, id: result.body.advertising_token }];
-      cached.refs = { ...cached.refs, [source]: result.body };
+      cached.refs = { ...cached.refs, [source]: stampRef(result.body, Date.now()) };
     } else {
       eids.splice(idx, 1);
       if (cached.refs) {

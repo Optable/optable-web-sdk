@@ -30,6 +30,13 @@ const BODY: Uid2RefData = {
   identity_expires: 1734459312780,
 };
 
+// A refs entry as the cache stores it: the vendor's material with the timers
+// read from it under optable.
+const stamped = (ref: Uid2RefData) => ({
+  ...ref,
+  optable: { fetchedAt: expect.any(Number), refreshAt: ref.refresh_from, expiresAt: ref.refresh_expires },
+});
+
 async function encryptResponse(payload: unknown): Promise<string> {
   const iv = webcrypto.getRandomValues(new Uint8Array(12));
   const key = await webcrypto.subtle.importKey("raw", KEY_BYTES, { name: "AES-GCM" }, false, ["encrypt"]);
@@ -138,7 +145,7 @@ describe("applyUid2Refresh", () => {
     refresh_token: "OLD_REFRESH_TOKEN",
     refresh_response_key: "OLD_RESPONSE_KEY",
     refresh_from: 1,
-    refresh_expires: 2,
+    refresh_expires: 2734462312780,
     identity_expires: 3,
   };
 
@@ -183,7 +190,10 @@ describe("applyUid2Refresh", () => {
     const eids = cachedEids();
     expect(eids).toHaveLength(2);
     expect(eids[0].uids).toEqual([{ atype: 3, id: BODY.advertising_token }]);
-    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({ "uidapi.com": BODY });
+    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({
+      "uidapi.com": stamped(BODY),
+      "other.com": { optable: { fetchedAt: expect.any(Number) } },
+    });
     expect(eids[1].source).toBe("other.com");
     expect(events).toHaveLength(1);
   });
@@ -214,7 +224,10 @@ describe("applyUid2Refresh", () => {
     const publicEids = JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") as string).ortb2.user.eids;
     expect(publicEids.map((e: { source: string }) => e.source)).toEqual(["uidapi.com", "other.com", "carryover.com"]);
     expect(publicEids[0].uids).toEqual([{ atype: 3, id: BODY.advertising_token }]);
-    expect(JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") as string).refs).toEqual({ "uidapi.com": BODY });
+    expect(JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") as string).refs).toEqual({
+      "uidapi.com": stamped(BODY),
+      "other.com": { optable: { fetchedAt: expect.any(Number) } },
+    });
   });
 
   it.each(["invalid_token", "expired_token"])("removes the EID on a definitive %s rejection", (reason) => {
@@ -313,7 +326,10 @@ describe("refreshStaleUid2s", () => {
 
     const eids = cachedEids();
     expect(eids[0].uids).toEqual([{ atype: 3, id: BODY.advertising_token }]);
-    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({ "uidapi.com": BODY });
+    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({
+      "uidapi.com": stamped(BODY),
+      "other.com": { optable: { fetchedAt: expect.any(Number) } },
+    });
     expect(eids[1].source).toBe("other.com");
     expect(events).toHaveLength(1);
   });
@@ -325,7 +341,9 @@ describe("refreshStaleUid2s", () => {
     await refreshStaleUid2s(config, stale());
 
     expect(cachedEids().map((e) => e.source)).toEqual(["other.com"]);
-    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({});
+    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({
+      "other.com": { optable: { fetchedAt: expect.any(Number) } },
+    });
     expect(events).toHaveLength(1);
   });
 
@@ -378,7 +396,10 @@ describe("refreshStaleUid2s", () => {
     expect(eids.map((e) => e.source)).toEqual(["uidapi.com", "other.com"]);
     expect(eids[0].uids).toEqual([{ atype: 3, id: "OLD_TOKEN" }]);
     expect(eids[1].uids).toEqual([{ atype: 3, id: BODY.advertising_token }]);
-    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({ "uidapi.com": STALE_REF, "other.com": BODY });
+    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({
+      "uidapi.com": stamped(STALE_REF),
+      "other.com": stamped(BODY),
+    });
     expect(events).toHaveLength(1);
   });
 
@@ -439,7 +460,7 @@ describe("refreshStaleUid2sFromCache", () => {
 
     expect(calls).toBe(1);
     expect(cachedEids()[0].uids).toEqual([{ atype: 3, id: BODY.advertising_token }]);
-    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({ "uidapi.com": BODY });
+    expect(new LocalStorage(config).getTargeting()?.refs).toEqual({ "uidapi.com": stamped(BODY) });
   });
 
   it("leaves a token that is not due for refresh yet", async () => {
@@ -480,7 +501,7 @@ describe("refreshStaleUid2sFromCache", () => {
     expect(calls).toBe(1);
     const stored = JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") as string);
     expect(stored.ortb2.user.eids[0].uids).toEqual([{ atype: 3, id: BODY.advertising_token }]);
-    expect(stored.refs).toEqual({ "uidapi.com": BODY });
+    expect(stored.refs).toEqual({ "uidapi.com": stamped(BODY) });
   });
 
   it("skips a copy that cannot be parsed", async () => {

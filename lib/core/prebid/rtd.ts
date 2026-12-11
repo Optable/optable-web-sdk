@@ -1,5 +1,6 @@
 // RTD (Real-Time Data) module for Prebid.js integration
 import { targetingEventName } from "../events/cache-refresh";
+import { withoutExpired } from "../eid-cache";
 import { flagEnabled } from "../flags";
 import { consoleLog } from "../log";
 import { CONTEXTUAL_DATA_NAME, ContextualPrebidORTB2 } from "../../edge/contextual_segments";
@@ -173,7 +174,9 @@ function forceGlobalRouting(): void {
 // Helper function to get targeting data from cache
 function targetingFromCache(config: RTDConfig = {} as RTDConfig): TargetingData | null {
   try {
-    return JSON.parse(localStorage.getItem(config.optableCacheTargeting ?? "OPTABLE_RESOLVED") || "null");
+    return withoutExpired(
+      JSON.parse(localStorage.getItem(config.optableCacheTargeting ?? "OPTABLE_RESOLVED") || "null")
+    );
   } catch (error) {
     config.log("error", "Failed to parse cached targeting data:", error);
     return null;

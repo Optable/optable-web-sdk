@@ -80,6 +80,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
 
   const path = "/v2/targeting?" + searchParams.toString();
 
+  const requestedAt = Date.now();
   const response: TargetingResponse = await fetch(path, config, {
     method: "GET",
     headers: { Accept: "application/json" },
@@ -96,6 +97,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
     const stored = ls.setTargeting(response, {
       merge: !armRestrictedResolution,
       requestIds: [...req.ids, ...(req.hids ?? [])],
+      requestedAt,
     });
 
     // Report the cache, not the response: after a carry-over the two differ,
