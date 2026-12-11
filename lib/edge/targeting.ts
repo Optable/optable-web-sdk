@@ -50,7 +50,6 @@ type TargetingResponse = {
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
 
-
 const SPLIT_TEST_CONTROL = "test";
 
 async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise<TargetingResponse> {
