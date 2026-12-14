@@ -8,8 +8,6 @@ import { generateTargetingKeys } from "../../core/storage-keys";
 import { getBidMeta } from "../../core/bid-meta";
 import { flagEnabled } from "../../core/flags";
 
-import * as Bowser from "bowser";
-
 declare const SDK_WRAPPER_VERSION: string;
 
 // Competitor EIDs, matched on the tags each vendor leaves in the bid request.
@@ -679,7 +677,6 @@ class OptablePrebidAnalytics {
       tenant: this.optableInstance?.dcn?.node ?? "unknown",
       // eslint-disable-next-line no-undef
       optableWrapperVersion: SDK_WRAPPER_VERSION || "unknown",
-      userAgent: Bowser.parse(window.navigator.userAgent) as unknown as Record<string, any>,
       device,
       prebidjsVersion: this.prebidInstance?.version || "unknown",
       sessionDepth: Number(sessionStorage?.optableSessionDepth) || 1,

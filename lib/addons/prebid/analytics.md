@@ -148,7 +148,7 @@ Each sampled auction sends an `optable.prebid.auction` event with, among others:
 `bidWon`, `missed`, `adUnitCode` (first bid's ad unit), `totalBids` (received
 bids with a `cpm`), `url`, `referrer`, `trafficSource`, `tenant`,
 `prebidjsVersion`, `sessionDepth`, `pageAuctionsCount`, `originSlug`, and the
-parsed `userAgent`/`device`.
+bid request's ortb2 `device`.
 
 Received bids are matched to request bids on `requestId`. Prebid Server
 responses can carry a `requestId` that matches no client bid; those go to the
