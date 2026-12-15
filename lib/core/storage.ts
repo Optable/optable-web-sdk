@@ -1,6 +1,6 @@
 import { sha256 } from "js-sha256";
 import { SiteResponse } from "../edge/site";
-import { mergeCache, replaceCache } from "./eid-cache";
+import { mergeCache, replaceCache, withoutExpired } from "./eid-cache";
 import type { ResolvedCache } from "./eid-cache";
 import type { ResolvedConfig } from "../config";
 import type { TargetingResponse } from "../edge/targeting";
@@ -107,7 +107,7 @@ class LocalStorage {
 
   getTargeting(): TargetingResponse | null {
     const raw = this.readStorageKeys(this.targetingKeys);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? withoutExpired(JSON.parse(raw) as TargetingResponse) : null;
   }
 
   // merge carries cached EIDs forward for sources the response omits. Callers
