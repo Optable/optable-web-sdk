@@ -110,6 +110,34 @@ function refOf(cache: ResolvedCache | null | undefined, source: string): Record<
   return isRecord(ref) ? ref : undefined;
 }
 
+// True once the source's ref is past the optable.expiresAt edge set on it, in
+// epoch ms. A source without one never expires on its own.
+export function isExpired(cache: ResolvedCache | null | undefined, source: string, now: number = Date.now()): boolean {
+  const optable = refOf(cache, source)?.optable;
+  const expiresAt = isRecord(optable) ? optable.expiresAt : undefined;
+  return typeof expiresAt === "number" && expiresAt <= now;
+}
+
+/**
+ * Drops every expired source, EID and refs entry together. Returns the cache
+ * itself when nothing expired. Readers that hand EIDs to bidding apply it,
+ * since a stored cache can outlive its sources between writes.
+ */
+export function withoutExpired<T extends ResolvedCache>(cache: T, now?: number): T;
+export function withoutExpired<T extends ResolvedCache>(cache: T | null, now?: number): T | null;
+export function withoutExpired<T extends ResolvedCache>(cache: T | null, now: number = Date.now()): T | null {
+  const eids = cache?.ortb2?.user?.eids;
+  if (!cache || !eids?.some((eid) => isExpired(cache, eid.source, now))) return cache;
+
+  const refs = { ...cache.refs };
+  const live = eids.filter((eid) => {
+    if (!isExpired(cache, eid.source, now)) return true;
+    delete refs[eid.source];
+    return false;
+  });
+  return { ...cache, ortb2: { ...cache.ortb2, user: { ...cache.ortb2?.user, eids: live } }, refs };
+}
+
 // UID2 tokens carry a refresh_from timestamp; past it they need refreshing.
 export function isUid2Stale(cache: ResolvedCache | null | undefined, source: string = UID2_SOURCE): boolean {
   const ref = getRefData(cache, source);
@@ -149,6 +177,8 @@ export function replaceCache<T extends ResolvedCache>(response: T): T {
  *
  * An EID whose matcher is in nonOverridingMatchers never displaces one held on
  * that source from a matcher that is not. Unset, every new EID wins its source.
+ *
+ * Expired sources are dropped from both sides before the merge.
  */
 export function mergeCache(
   newObj: ResolvedCache | null | undefined,
@@ -170,12 +200,13 @@ export function mergeCache(
   });
 
   const eidMap = new Map<string, CachedEid>();
+  const now = Date.now();
   const refs: Record<string, Record<string, unknown>> = {};
 
   // Every old EID is a candidate, contested sources included: the collision is
   // settled below rather than by arrival order.
   oldEids.forEach((eid) => {
-    if (!eid.uids?.length) return;
+    if (!eid.uids?.length || isExpired(oldObj, eid.source, now)) return;
     eidMap.set(eid.source, copyOf(eid));
     const ref = refOf(oldObj, eid.source);
     if (ref) {
@@ -187,6 +218,7 @@ export function mergeCache(
   // has its stale entry dropped, and one sent with no uids is revoked. A
   // first-party EID yields to a third-party one held, revocation included.
   newEids.forEach((eid) => {
+    if (isExpired(newObj, eid.source, now)) return;
     const held = eidMap.get(eid.source);
     if (held && yieldsToHeld(eid) && !yieldsToHeld(held)) return;
 
