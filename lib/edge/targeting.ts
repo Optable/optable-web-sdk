@@ -2,6 +2,7 @@ import type { ResolvedConfig, MatcherOverride } from "../config";
 import { determineABTest } from "./abTest";
 import { fetch } from "../core/network";
 import { LocalStorage } from "../core/storage";
+import { DEFAULT_RESOLVED_CACHE_KEY } from "../core/storage-keys";
 import { isBot } from "../addons/botDetection";
 import * as ortb2 from "iab-openrtb/v26";
 import * as adcom from "iab-adcom";
@@ -50,7 +51,7 @@ type TargetingResponse = {
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
 
-const SPLIT_TEST_CONTROL = "test";
+export const SPLIT_TEST_CONTROL = "test";
 
 async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise<TargetingResponse> {
   const searchParams = new URLSearchParams();
@@ -104,7 +105,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
     if (heldOut) {
       ls.clearTargeting();
       try {
-        localStorage.removeItem("OPTABLE_RESOLVED");
+        localStorage.removeItem(config.resolvedCacheKey ?? DEFAULT_RESOLVED_CACHE_KEY);
       } catch {
         // localStorage unavailable
       }

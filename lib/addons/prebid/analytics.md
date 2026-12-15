@@ -39,10 +39,25 @@ read from the SDK instance's `node`.
 ### With split-test assignment
 
 The addon reports a per-bid `splitTestAssignment`, read verbatim from the bid's
-`ortb2Imp.ext.optable.splitTestAssignment` (it does no transformation). Use the
-[`setupAB` addon](../abTestAssignment.md) to assign a variant and stamp that field
-onto every bid; the value then appears in the payload as
-`bidderRequests[].bids[].splitTestAssignment`.
+`ortb2Imp.ext.optable.splitTestAssignment` (it does no transformation). The value
+appears in the payload as `bidderRequests[].bids[].splitTestAssignment`.
+
+On `auctionEnd`, the addon stamps each bid from the SDK's cached targeting response:
+
+| Targeting response      | `ortb2Imp.ext.optable` and payload `bids[]` | Description                                 |
+| ----------------------- | ------------------------------------------- | ------------------------------------------- |
+| `split_test_assignment` | `splitTestAssignment`                       | Label of the variant serving the request.   |
+| `split_test`            | `splitTest`                                 | Slug of the split test.                     |
+| `integration`           | `integration`                               | Slug of the integration behind the variant. |
+
+The three fields are written together and replace a label already on the bid, for
+example from the [`setupAB` addon](../abTestAssignment.md). When the response has no
+`split_test_assignment`, nothing is stamped and an existing label is kept.
+
+When the label is `test` (the held-out group), the SDK clears the previously cached
+targeting and the rolling EID cache before storing the response, so the visitor keeps
+no earlier EIDs. Set `resolvedCacheKey` in the SDK config if that cache uses a key
+other than `OPTABLE_RESOLVED`.
 
 ### Passing an explicit Prebid instance
 
@@ -140,7 +155,8 @@ traffic. The processor does not filter on the tag, so they still count in aggreg
 ## Payload
 
 Each sampled auction sends an `optable.prebid.auction` event with, among others:
-`bidderRequests` (with per-bid `status`, `cpm`, `size`, `splitTestAssignment`),
+`bidderRequests` (with per-bid `status`, `cpm`, `size`, `splitTestAssignment`,
+`splitTest`, `integration`),
 `optableMatchers`, `optableSources`, `optableTargetingDone`, `optableSampling`,
 `optableAnalyticsForced`, `liveintentEIDs`
 (with per-bidder `hasLiEids` and `liSources`), `intentiqEIDs`, `growthcodeEIDs`,

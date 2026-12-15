@@ -3,6 +3,7 @@ import type { ResolvedCache, StaleUid2 } from "./eid-cache";
 import { sendTargetingUpdateEvent } from "./events/cache-refresh";
 import { flagEnabled } from "./flags";
 import { debugLog } from "./log";
+import { DEFAULT_RESOLVED_CACHE_KEY } from "./storage-keys";
 import type OptableSDK from "../sdk";
 import type { TargetingResponse } from "../edge/targeting";
 
@@ -11,7 +12,6 @@ import type { TargetingResponse } from "../edge/targeting";
 // resulting EIDs into the rolling cache.
 
 const TOKENIZE_DONE_KEY = "OPTABLE_TOKENIZE_DONE";
-const DEFAULT_CACHE_KEY = "OPTABLE_RESOLVED";
 const FINGERPRINT_SALT = "optable-id-fingerprint-v1";
 
 type IdentifyAndTokenizeOptions = {
@@ -120,7 +120,7 @@ export async function identifyAndTokenize(
       response?.ortb2 ? response : { ortb2: { user: response?.user }, refs: response?.refs }
     ) as ResolvedCache;
 
-    const cacheKey = options.cacheKey ?? DEFAULT_CACHE_KEY;
+    const cacheKey = options.cacheKey ?? DEFAULT_RESOLVED_CACHE_KEY;
     let cached: ResolvedCache | null = null;
     try {
       cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
