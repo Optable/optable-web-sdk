@@ -1,5 +1,5 @@
 import { encodeBase64URL } from "./core/base64";
-import { getConsent, inferRegulation } from "./core/regs/consent";
+import { watchConsent, inferRegulation } from "./core/regs/consent";
 import type { CMPApiConfig, Consent } from "./core/regs/consent";
 import type { PageContextConfig } from "./core/context";
 import type { ContextualSegmentsResponse } from "./edge/contextual_segments";
@@ -30,6 +30,7 @@ type TargetingSignals = {
 
 type InitConsent = {
   // A "cmpapi" configuration indicating that consent should be gathered from CMP apis.
+  // With a CMP on the page, requests wait for its first answer, up to cmpapi.timeout.
   cmpapi?: CMPApiConfig;
   // A "static" consent object already collected by the publisher
   static?: Consent;
@@ -99,6 +100,9 @@ type ResolvedConfig = {
   site: string;
   host: string;
   consent: Consent;
+  // Set while consent.cmpapi waits on a CMP: resolves once consent holds the
+  // CMP's first answer, or the wait timed out. Requests wait on it.
+  consentReady?: Promise<void>;
   optableCacheTargeting: string;
   node?: string;
   cookies: boolean;
@@ -159,7 +163,9 @@ function getConfig(init: InitConfig): ResolvedConfig {
   if (init.consent?.static) {
     config.consent = init.consent.static;
   } else if (init.consent?.cmpapi) {
-    config.consent = getConsent(inferRegulation(), init.consent.cmpapi);
+    const watched = watchConsent(inferRegulation(), init.consent.cmpapi);
+    config.consent = watched.consent;
+    config.consentReady = watched.ready;
   }
 
   return config;

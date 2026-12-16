@@ -12,7 +12,13 @@ type CMPApiConfig = {
   // An optional vendor ID from GVL (global vendor list) when interpretting GPP CA consent,
   // when not passed, defaults to publisher consent.
   tcfcaVendorID?: number;
+
+  // How long requests wait for the CMP's first answer, in milliseconds.
+  // Defaults to 1000. 0 sends them without waiting.
+  timeout?: number;
 };
+
+const DEFAULT_CMP_TIMEOUT_MS = 1000;
 
 type Consent = {
   // Whether the device access is granted
@@ -41,6 +47,14 @@ type Consent = {
 
   // The GPP section IDs that are applicable
   gppSectionIDs?: number[];
+};
+
+type WatchedConsent = {
+  // Updated in place on every CMP event.
+  consent: Consent;
+  // Resolves once every CMP API on the page has answered, or the timeout elapses.
+  // Absent when there is nothing to wait for.
+  ready?: Promise<void>;
 };
 
 type CMPSignals = {
@@ -169,14 +183,20 @@ function computeConsent(defaultReg: Regulation | null, cmp: CMPSignals, conf: CM
 }
 
 function getConsent(defaultReg: Regulation | null, conf: CMPApiConfig = {}): Consent {
+  return watchConsent(defaultReg, conf).consent;
+}
+
+function watchConsent(defaultReg: Regulation | null, conf: CMPApiConfig = {}): WatchedConsent {
   // QA bypass: grant all permissions and skip the CMP entirely.
   if (flagEnabled("optableDisableConsent")) {
     return {
-      reg: null,
-      deviceAccess: true,
-      createProfilesForAdvertising: true,
-      useProfilesForAdvertising: true,
-      measureAdvertisingPerformance: true,
+      consent: {
+        reg: null,
+        deviceAccess: true,
+        createProfilesForAdvertising: true,
+        useProfilesForAdvertising: true,
+        measureAdvertisingPerformance: true,
+      },
     };
   }
 
@@ -186,11 +206,29 @@ function getConsent(defaultReg: Regulation | null, conf: CMPApiConfig = {}): Con
 
   const consent = computeConsent(defaultReg, cmp, conf);
 
+  const silent = new Set<"tcf" | "gpp">();
+  if (hasTCF()) {
+    silent.add("tcf");
+  }
+  if (hasGPP()) {
+    silent.add("gpp");
+  }
+
+  let resolve!: () => void;
+  const ready = new Promise<void>((r) => (resolve = r));
+  const answered = (api: "tcf" | "gpp") => {
+    silent.delete(api);
+    if (silent.size === 0) {
+      resolve();
+    }
+  };
+
   onTCFChange((data) => {
     cmp.gdprString = data.tcString;
     cmp.gdprApplies = data.gdprApplies;
     cmp.gdprData = data;
     Object.assign(consent, computeConsent(defaultReg, cmp, conf));
+    answered("tcf");
   });
 
   onGPPChange((data) => {
@@ -198,9 +236,21 @@ function getConsent(defaultReg: Regulation | null, conf: CMPApiConfig = {}): Con
     cmp.gppSectionIDs = data.applicableSections;
     cmp.gppData = data;
     Object.assign(consent, computeConsent(defaultReg, cmp, conf));
+    answered("gpp");
   });
 
-  return consent;
+  const timeout = cmpTimeout(conf);
+  if (silent.size === 0 || timeout === 0) {
+    return { consent };
+  }
+
+  setTimeout(resolve, timeout);
+  return { consent, ready };
+}
+
+function cmpTimeout(conf: CMPApiConfig): number {
+  const { timeout } = conf;
+  return typeof timeout === "number" && Number.isFinite(timeout) && timeout >= 0 ? timeout : DEFAULT_CMP_TIMEOUT_MS;
 }
 
 function tcfPurpose(data: tcf.cmpapi.TCData, purpose: number, vendorID?: number): boolean {
@@ -307,5 +357,5 @@ function hasTCF(): boolean {
   return typeof window.__tcfapi === "function";
 }
 
-export { getConsent, inferRegulation, applicableReg };
-export type { Consent, CMPApiConfig };
+export { getConsent, watchConsent, inferRegulation, applicableReg, DEFAULT_CMP_TIMEOUT_MS };
+export type { Consent, CMPApiConfig, WatchedConsent };

@@ -181,6 +181,22 @@ When creating an instance of `OptableSDK`, you can pass an `InitConfig` object t
 - **`consent` (`InitConsent`)**
   Defines the consent settings for data collection and processing: `{ cmpapi?: CMPApiConfig; static?: Consent }`. Pass `cmpapi` to read consent from the page's CMP (TCF/GPP), or `static` to supply consent you already collected; `static` wins if both are set. When omitted, the SDK assumes all-permissive consent with no applicable regulation.
 
+  With `cmpapi` and a CMP on the page (`window.__tcfapi` or `window.__gpp`, or their frame locators, present when the SDK is constructed), the SDK holds every DCN request, including the ones it makes on load, until the CMP has answered, so each request carries the visitor's consent. When the CMP exposes both TCF and GPP the SDK waits for both. A CMP showing its prompt has answered: requests then go out with `gdpr=1` and without device access until the visitor chooses.
+
+  The wait is capped by `cmpapi.timeout`, in milliseconds (default: `1000`). Once it elapses the SDK stops waiting and sends requests with the consent it has, which is inferred from the browser's timezone alone until the CMP answers. Set `timeout: 0` to never wait. A page with no CMP is not delayed.
+
+  ```javascript
+  const sdk = new OptableSDK({
+    host: "dcn.customer.com",
+    site: "my-site",
+    consent: { cmpapi: { timeout: 2000 } },
+  });
+
+  // Resolves when the wait is over. Undefined when there was nothing to wait for.
+  await sdk.dcn.consentReady;
+  const { deviceAccess } = sdk.dcn.consent;
+  ```
+
 - **`readOnly` (boolean, default: `false`)**
   When set to `true`, adds `ro=true` to every request so the DCN does not modify data while still answering API queries. The SDK itself does not block any calls client-side.
 

@@ -177,12 +177,11 @@ describe("consent.cmpapi with a CMP on the page", () => {
     expect(sentTo("/config")[0].searchParams.has("gpp")).toBe(false);
   });
 
-  test("does not wait when the timeout is 0", async () => {
+  test("does not wait when the timeout is 0", () => {
     inTimeZone("America/New_York");
     silentGPP();
 
     new OptableSDK({ ...baseConfig, consent: { cmpapi: { timeout: 0 } } });
-    await pause();
     expect(sentTo("/config")).toHaveLength(1);
   });
 
@@ -210,11 +209,10 @@ describe("consent.cmpapi with a CMP on the page", () => {
 describe("consent.cmpapi without a CMP on the page", () => {
   afterEach(() => jest.restoreAllMocks());
 
-  test("sends the init requests without waiting", async () => {
+  test("sends the init request in the same tick the SDK is constructed", () => {
     const fetchSpy = jest.spyOn(window, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
 
     new OptableSDK({ ...baseConfig, consent: { cmpapi: {} } });
-    await pause();
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
