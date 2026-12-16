@@ -327,7 +327,11 @@ function onGPPChange(cb: (_: gpp.cmpapi.PingReturn) => void): void {
       return;
     }
 
-    const ready = data.eventName === "signalStatus" && data.data === "ready";
+    // A listener registered after the signal became ready gets no signalStatus
+    // event: the registration reply is the only one carrying the current state.
+    const ready =
+      (data.eventName === "signalStatus" && data.data === "ready") ||
+      (data.eventName === "listenerRegistered" && data.pingData?.signalStatus === "ready");
     if (!ready) {
       return;
     }
