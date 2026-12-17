@@ -100,6 +100,14 @@
       "types": "./lib/dist/addons/uid2-refresh.d.ts",
       "default": "./lib/dist/addons/uid2-refresh.js"
     },
+    "./lib/dist/core/regs/gpp": {
+      "types": "./lib/dist/core/regs/gpp/index.d.ts",
+      "default": "./lib/dist/core/regs/gpp/index.js"
+    },
+    "./lib/dist/core/regs/tcf": {
+      "types": "./lib/dist/core/regs/tcf/index.d.ts",
+      "default": "./lib/dist/core/regs/tcf/index.js"
+    },
     "./lib/dist/*.js": {
       "types": "./lib/dist/*.d.ts",
       "default": "./lib/dist/*.js"
@@ -110,7 +118,81 @@
     },
     "./lib/dist/build.json": "./lib/dist/build.json",
     "./browser/dist/*.js": "./browser/dist/*.js",
+    "./browser/dist/*": "./browser/dist/*.js",
     "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "ab-test-assignment": [
+        "lib/dist/addons/abTestAssignment.d.ts"
+      ],
+      "bot-detection": [
+        "lib/dist/addons/botDetection.d.ts"
+      ],
+      "cache-refresh": [
+        "lib/dist/core/events/cache-refresh.d.ts"
+      ],
+      "commands": [
+        "lib/dist/addons/commands.d.ts"
+      ],
+      "eid-cache": [
+        "lib/dist/core/eid-cache.d.ts"
+      ],
+      "flags": [
+        "lib/dist/core/flags.d.ts"
+      ],
+      "gam-signal-enrichment": [
+        "lib/dist/core/gam-signal-enrichment.d.ts"
+      ],
+      "geo-routing": [
+        "lib/dist/addons/geo-routing.d.ts"
+      ],
+      "gpt": [
+        "lib/dist/addons/gpt.d.ts"
+      ],
+      "id5": [
+        "lib/dist/core/id5.d.ts"
+      ],
+      "identify-tokenize": [
+        "lib/dist/core/identify-tokenize.d.ts"
+      ],
+      "log": [
+        "lib/dist/core/log.d.ts"
+      ],
+      "prebid-analytics": [
+        "lib/dist/addons/prebid/analytics.d.ts"
+      ],
+      "prebid-analytics-v1": [
+        "lib/dist/addons/prototypes/analytics.d.ts"
+      ],
+      "pub-provided-id": [
+        "lib/dist/core/prebid/pubProvidedId.d.ts"
+      ],
+      "rtd": [
+        "lib/dist/core/prebid/rtd.d.ts"
+      ],
+      "secure-signals": [
+        "lib/dist/core/secure-signals.d.ts"
+      ],
+      "source-check": [
+        "lib/dist/addons/sourceCheck.d.ts"
+      ],
+      "static-mappings": [
+        "lib/dist/core/staticMappings.d.ts"
+      ],
+      "targeting": [
+        "lib/dist/edge/targeting.d.ts"
+      ],
+      "traffic-source": [
+        "lib/dist/core/traffic-source.d.ts"
+      ],
+      "try-identify": [
+        "lib/dist/addons/try-identify.d.ts"
+      ],
+      "uid2-refresh": [
+        "lib/dist/addons/uid2-refresh.d.ts"
+      ]
+    }
   },
   "repository": {
     "type": "git",

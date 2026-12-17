@@ -148,7 +148,34 @@ Note that the default is `cookies: true` and will be inferred if you do not spec
 
 ### Entry points
 
-Import addons and helpers by entry name, for example `import { getFlags } from "@optable/web-sdk/flags";`. The `exports` field in `package.json` lists every entry. Paths under `@optable/web-sdk/lib/dist/` still resolve but are deprecated.
+Import addons and helpers by entry name, for example `import { getFlags } from "@optable/web-sdk/flags";`. Paths under `@optable/web-sdk/lib/dist/` still resolve but are deprecated.
+
+| Entry                                    | Main exports                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@optable/web-sdk`                       | `OptableSDK`, `InitConfig`                                                                                  |
+| `@optable/web-sdk/ab-test-assignment`    | `setupAB`                                                                                                   |
+| `@optable/web-sdk/bot-detection`         | `isBot`                                                                                                     |
+| `@optable/web-sdk/cache-refresh`         | `targetingEventName`, the name of the `window` event sent when the targeting cache changes                  |
+| `@optable/web-sdk/commands`              | `OptableCommands`                                                                                           |
+| `@optable/web-sdk/eid-cache`             | `mergeCache`, `replaceCache`                                                                                |
+| `@optable/web-sdk/flags`                 | `getFlags`, `flagEnabled`, `persistFlagsFromURL`                                                            |
+| `@optable/web-sdk/gam-signal-enrichment` | `setGAMSignalEnrichment`                                                                                    |
+| `@optable/web-sdk/geo-routing`           | `getGeoRouting`                                                                                             |
+| `@optable/web-sdk/gpt`                   | `setContextualTargetingInGAM`. Importing it adds `installGPTEventListeners` and `installGPTSecureSignals`   |
+| `@optable/web-sdk/id5`                   | `resolveId5`, `getCachedId5UserId`                                                                          |
+| `@optable/web-sdk/identify-tokenize`     | `identifyAndTokenize`                                                                                       |
+| `@optable/web-sdk/log`                   | `optableMessage`, `debugLog` and `consoleLog`. The first two print only when the `optableDebug` flag is set |
+| `@optable/web-sdk/prebid-analytics`      | `initPrebidAnalytics`, `OptablePrebidAnalytics`                                                             |
+| `@optable/web-sdk/prebid-analytics-v1`   | The earlier `OptablePrebidAnalytics` class, from `lib/addons/prototypes`                                    |
+| `@optable/web-sdk/pub-provided-id`       | `mergeIntoPubProvidedId`                                                                                    |
+| `@optable/web-sdk/rtd`                   | `buildRTD`                                                                                                  |
+| `@optable/web-sdk/secure-signals`        | `secureSignalsFromEids`                                                                                     |
+| `@optable/web-sdk/source-check`          | `checkSourceExists`                                                                                         |
+| `@optable/web-sdk/static-mappings`       | `setStaticMappings`                                                                                         |
+| `@optable/web-sdk/targeting`             | `TargetingOncePerSession`, `SkipTargetingForBots`                                                           |
+| `@optable/web-sdk/traffic-source`        | `getTrafficSource`                                                                                          |
+| `@optable/web-sdk/try-identify`          | Importing it adds `tryIdentifyFromParams`                                                                   |
+| `@optable/web-sdk/uid2-refresh`          | `refreshStaleUid2s`, `refreshStaleUid2sFromCache`                                                           |
 
 ## Initialization Configuration (`InitConfig`)
 
