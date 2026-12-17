@@ -5,7 +5,7 @@ Merge helpers for wrappers that keep a rolling EID cache (typically the `OPTABLE
 ## Usage
 
 ```js
-import { mergeCache, replaceCache } from "@optable/web-sdk/lib/dist/core/eid-cache";
+import { mergeCache, replaceCache } from "@optable/web-sdk/eid-cache";
 
 const cached = JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") || "null");
 const response = await sdk.targeting();

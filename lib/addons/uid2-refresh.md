@@ -5,7 +5,7 @@ Refreshes an issued UID2 token against the UID2 operator, without a round-trip t
 ## refreshUid2Token
 
 ```js
-import { refreshUid2Token } from "@optable/web-sdk/lib/dist/addons/uid2-refresh";
+import { refreshUid2Token } from "@optable/web-sdk/uid2-refresh";
 
 const result = await refreshUid2Token(refreshToken, refreshResponseKey);
 if (result.status === "success") {
@@ -27,7 +27,7 @@ A response that cannot be decoded or decrypted throws; error policy stays with t
 ## applyUid2Refresh
 
 ```js
-import { applyUid2Refresh } from "@optable/web-sdk/lib/dist/addons/uid2-refresh";
+import { applyUid2Refresh } from "@optable/web-sdk/uid2-refresh";
 
 applyUid2Refresh(config, "uidapi.com", result, refreshToken);
 ```
@@ -39,7 +39,7 @@ The optional `refreshToken` is the token the outcome belongs to. Given one, a st
 ## refreshStaleUid2s
 
 ```js
-import { refreshStaleUid2s } from "@optable/web-sdk/lib/dist/addons/uid2-refresh";
+import { refreshStaleUid2s } from "@optable/web-sdk/uid2-refresh";
 
 const { merged, staleUid2s } = mergeCache(replaceCache(response), cached);
 await refreshStaleUid2s(config, staleUid2s);
@@ -50,7 +50,7 @@ The ready-made loop over `mergeCache`'s `staleUid2s`: refreshes each source's to
 ## refreshStaleUid2sFromCache
 
 ```js
-import { refreshStaleUid2sFromCache } from "@optable/web-sdk/lib/dist/addons/uid2-refresh";
+import { refreshStaleUid2sFromCache } from "@optable/web-sdk/uid2-refresh";
 
 await refreshStaleUid2sFromCache(sdk.dcn);
 ```

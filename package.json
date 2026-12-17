@@ -3,6 +3,115 @@
   "main": "./lib/dist/sdk.js",
   "types": "./lib/dist/sdk.d.ts",
   "browser": "./lib/dist/sdk.js",
+  "exports": {
+    ".": {
+      "types": "./lib/dist/sdk.d.ts",
+      "default": "./lib/dist/sdk.js"
+    },
+    "./ab-test-assignment": {
+      "types": "./lib/dist/addons/abTestAssignment.d.ts",
+      "default": "./lib/dist/addons/abTestAssignment.js"
+    },
+    "./bot-detection": {
+      "types": "./lib/dist/addons/botDetection.d.ts",
+      "default": "./lib/dist/addons/botDetection.js"
+    },
+    "./cache-refresh": {
+      "types": "./lib/dist/core/events/cache-refresh.d.ts",
+      "default": "./lib/dist/core/events/cache-refresh.js"
+    },
+    "./commands": {
+      "types": "./lib/dist/addons/commands.d.ts",
+      "default": "./lib/dist/addons/commands.js"
+    },
+    "./eid-cache": {
+      "types": "./lib/dist/core/eid-cache.d.ts",
+      "default": "./lib/dist/core/eid-cache.js"
+    },
+    "./flags": {
+      "types": "./lib/dist/core/flags.d.ts",
+      "default": "./lib/dist/core/flags.js"
+    },
+    "./gam-signal-enrichment": {
+      "types": "./lib/dist/core/gam-signal-enrichment.d.ts",
+      "default": "./lib/dist/core/gam-signal-enrichment.js"
+    },
+    "./geo-routing": {
+      "types": "./lib/dist/addons/geo-routing.d.ts",
+      "default": "./lib/dist/addons/geo-routing.js"
+    },
+    "./gpt": {
+      "types": "./lib/dist/addons/gpt.d.ts",
+      "default": "./lib/dist/addons/gpt.js"
+    },
+    "./id5": {
+      "types": "./lib/dist/core/id5.d.ts",
+      "default": "./lib/dist/core/id5.js"
+    },
+    "./identify-tokenize": {
+      "types": "./lib/dist/core/identify-tokenize.d.ts",
+      "default": "./lib/dist/core/identify-tokenize.js"
+    },
+    "./log": {
+      "types": "./lib/dist/core/log.d.ts",
+      "default": "./lib/dist/core/log.js"
+    },
+    "./prebid-analytics": {
+      "types": "./lib/dist/addons/prebid/analytics.d.ts",
+      "default": "./lib/dist/addons/prebid/analytics.js"
+    },
+    "./prebid-analytics-v1": {
+      "types": "./lib/dist/addons/prototypes/analytics.d.ts",
+      "default": "./lib/dist/addons/prototypes/analytics.js"
+    },
+    "./pub-provided-id": {
+      "types": "./lib/dist/core/prebid/pubProvidedId.d.ts",
+      "default": "./lib/dist/core/prebid/pubProvidedId.js"
+    },
+    "./rtd": {
+      "types": "./lib/dist/core/prebid/rtd.d.ts",
+      "default": "./lib/dist/core/prebid/rtd.js"
+    },
+    "./secure-signals": {
+      "types": "./lib/dist/core/secure-signals.d.ts",
+      "default": "./lib/dist/core/secure-signals.js"
+    },
+    "./source-check": {
+      "types": "./lib/dist/addons/sourceCheck.d.ts",
+      "default": "./lib/dist/addons/sourceCheck.js"
+    },
+    "./static-mappings": {
+      "types": "./lib/dist/core/staticMappings.d.ts",
+      "default": "./lib/dist/core/staticMappings.js"
+    },
+    "./targeting": {
+      "types": "./lib/dist/edge/targeting.d.ts",
+      "default": "./lib/dist/edge/targeting.js"
+    },
+    "./traffic-source": {
+      "types": "./lib/dist/core/traffic-source.d.ts",
+      "default": "./lib/dist/core/traffic-source.js"
+    },
+    "./try-identify": {
+      "types": "./lib/dist/addons/try-identify.d.ts",
+      "default": "./lib/dist/addons/try-identify.js"
+    },
+    "./uid2-refresh": {
+      "types": "./lib/dist/addons/uid2-refresh.d.ts",
+      "default": "./lib/dist/addons/uid2-refresh.js"
+    },
+    "./lib/dist/*.js": {
+      "types": "./lib/dist/*.d.ts",
+      "default": "./lib/dist/*.js"
+    },
+    "./lib/dist/*": {
+      "types": "./lib/dist/*.d.ts",
+      "default": "./lib/dist/*.js"
+    },
+    "./lib/dist/build.json": "./lib/dist/build.json",
+    "./browser/dist/*.js": "./browser/dist/*.js",
+    "./package.json": "./package.json"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Optable/optable-web-sdk.git"

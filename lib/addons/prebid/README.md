@@ -13,8 +13,8 @@ when no Prebid.js instance is provided.
 
 ```ts
 import OptableSDK from "@optable/web-sdk";
-import { initPrebidAnalytics } from "@optable/web-sdk/lib/dist/addons/prebid/analytics";
-import { flagEnabled } from "@optable/web-sdk/lib/dist/core/flags";
+import { initPrebidAnalytics } from "@optable/web-sdk/prebid-analytics";
+import { flagEnabled } from "@optable/web-sdk/flags";
 
 const sdk = new OptableSDK({ host: "us.edge.optable.co", node: "analytics", site: "analytics" });
 
@@ -41,8 +41,8 @@ payload is read from that instance's `node`.
 For full control, construct the collector yourself and hook it into Prebid.js:
 
 ```js
-import OptablePrebidAnalytics from "@optable/web-sdk/lib/dist/addons/prebid/analytics";
-import { flagEnabled } from "@optable/web-sdk/lib/dist/core/flags";
+import OptablePrebidAnalytics from "@optable/web-sdk/prebid-analytics";
+import { flagEnabled } from "@optable/web-sdk/flags";
 
 const analytics = new OptablePrebidAnalytics(sdk, {
   analytics: true,

@@ -3,7 +3,7 @@
 Everything in the SDK that talks to Google Publisher Tag. Importing the addon augments `OptableSDK` with the two `install*` methods and exports `setContextualTargetingInGAM`.
 
 ```js
-import "@optable/web-sdk/lib/dist/addons/gpt";
+import "@optable/web-sdk/gpt";
 ```
 
 ## installGPTEventListeners
@@ -19,7 +19,7 @@ Registers `{ provider, id }` pairs with GAM [Secure Signals](https://support.goo
 Fetches the page's contextual segments and pushes the resulting key-values to GAM, for integrations where GAM consumes the classification.
 
 ```js
-import { setContextualTargetingInGAM } from "@optable/web-sdk/lib/dist/addons/gpt";
+import { setContextualTargetingInGAM } from "@optable/web-sdk/gpt";
 
 await setContextualTargetingInGAM(sdk, { iab_ct_3_1: "ctx_iab" });
 ```

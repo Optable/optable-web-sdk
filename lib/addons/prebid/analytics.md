@@ -18,7 +18,7 @@ It exposes two things:
 
 ```js
 import OptableSDK from "@optable/web-sdk";
-import { initPrebidAnalytics } from "@optable/web-sdk/lib/dist/addons/prebid/analytics";
+import { initPrebidAnalytics } from "@optable/web-sdk/prebid-analytics";
 
 const sdk = new OptableSDK({ host: "us.edge.optable.co", node: "my-tenant", site: "my-site" });
 
@@ -70,7 +70,7 @@ window.optable.customAnalytics = async () => ({ experiment: "floor-v2" });
 ### Advanced: managing the collector directly
 
 ```js
-import OptablePrebidAnalytics from "@optable/web-sdk/lib/dist/addons/prebid/analytics";
+import OptablePrebidAnalytics from "@optable/web-sdk/prebid-analytics";
 
 const sdk = new OptableSDK({
   host: "us.edge.optable.co",

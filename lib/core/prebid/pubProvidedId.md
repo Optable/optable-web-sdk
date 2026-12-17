@@ -5,7 +5,7 @@ Delivers cached EIDs to prebid through the [`pubProvidedId` user-id submodule](h
 ## Usage
 
 ```js
-import { mergeIntoPubProvidedId } from "@optable/web-sdk/lib/dist/core/prebid/pubProvidedId";
+import { mergeIntoPubProvidedId } from "@optable/web-sdk/pub-provided-id";
 
 mergeIntoPubProvidedId({ instances: ["pbjs"], isControlGroup: () => isControlGroup });
 ```

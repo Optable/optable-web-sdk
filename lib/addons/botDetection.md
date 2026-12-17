@@ -7,7 +7,7 @@ It is a pure function over the user agent string. It performs no network calls, 
 ## Usage
 
 ```js
-import { isBot } from "@optable/web-sdk/lib/dist/addons/botDetection";
+import { isBot } from "@optable/web-sdk/bot-detection";
 
 if (isBot()) {
   // Skip targeting, analytics and any other per-visitor work.
@@ -27,7 +27,7 @@ isBot("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"); // false
 `SkipTargetingForBots()` is the companion helper for the common case. It calls `isBot()` and, when true, writes `OPTABLE_TARGETING_DONE` to `sessionStorage`.
 
 ```js
-import { SkipTargetingForBots } from "@optable/web-sdk/lib/dist/edge/targeting";
+import { SkipTargetingForBots } from "@optable/web-sdk/targeting";
 
 const skipped = SkipTargetingForBots();
 if (!skipped) {

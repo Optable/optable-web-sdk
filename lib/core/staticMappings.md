@@ -7,7 +7,7 @@ Applies a wrapper's customer configuration defaults onto `window.optable`, so va
 The wrapper passes its customer defaults; the helper fills in whatever the publisher left unset:
 
 ```js
-import { setStaticMappings } from "@optable/web-sdk/lib/dist/core/staticMappings";
+import { setStaticMappings } from "@optable/web-sdk/static-mappings";
 
 setStaticMappings({
   defaultSite: "customer-sdk",
