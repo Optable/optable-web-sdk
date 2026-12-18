@@ -66,6 +66,10 @@ class OptableSDK {
   }
 
   async initialize(): Promise<void> {
+    if (this.dcn.consentReady) {
+      await this.dcn.consentReady;
+    }
+
     // Ahead of the passport round trip: the contextual lookup does not use the passport.
     if (this.dcn.initContextual) {
       const onSegments = typeof this.dcn.initContextual === "function" ? this.dcn.initContextual : null;

@@ -81,7 +81,11 @@ function buildRequest(path: string, config: ResolvedConfig, init?: RequestInit):
 }
 
 async function fetch<T>(path: string, config: ResolvedConfig, init?: RequestInit): Promise<T> {
+  if (config.consentReady) {
+    await config.consentReady;
+  }
   const request = buildRequest(path, config, init);
+  const sentWithDeviceAccess = config.consent.deviceAccess;
   const response = await globalThis.fetch(request);
 
   // Ahead of the error throw below: a non-2xx can still carry a derived id.
@@ -97,8 +101,12 @@ async function fetch<T>(path: string, config: ResolvedConfig, init?: RequestInit
   }
 
   if (data.passport) {
-    const ls = new LocalStorage(config);
-    ls.setPassport(data.passport);
+    // A request sent without device access carried no passport, so the one it
+    // returns belongs to a new visitor and must not replace a stored one.
+    if (sentWithDeviceAccess) {
+      const ls = new LocalStorage(config);
+      ls.setPassport(data.passport);
+    }
 
     // We delete the passport attribute from the returned payload. This is because
     // the targeting edge handler was initially made to return targeting data directly
