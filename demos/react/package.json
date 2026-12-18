@@ -19,5 +19,10 @@
     "typescript": "^4.7.4",
     "webpack": "^5.104.1",
     "webpack-cli": "^4.10.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "css-what": "^8.1.0"
+    }
   }
 }
