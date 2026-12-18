@@ -233,33 +233,11 @@ class LocalStorage {
     // Infinity because the cap belongs to whoever wrote the response, not to
     // this write path: mergeCache would otherwise trim every EID to 2 UIDs.
     const { merged } = mergeCache(incoming, cached, { maxUidsPerEid: Infinity });
-    const eids = merged.ortb2?.user?.eids ?? [];
     return {
       ...incoming,
-      ortb2: { ...incoming.ortb2, user: { ...incoming.ortb2?.user, eids } },
-      refs: this.mergeRefs(eids, incoming, cached),
+      ortb2: { ...incoming.ortb2, user: { ...incoming.ortb2?.user, eids: merged.ortb2?.user?.eids ?? [] } },
+      refs: merged.refs,
     };
-  }
-
-  // mergeCache rebuilds refs through getRefData, which keeps UID2 entries only.
-  // Re-derive them so any other ref survives: a source the response re-sent
-  // takes that response's ref, a carried-over one keeps the cached ref.
-  private mergeRefs(
-    eids: { source: string }[],
-    incoming: ResolvedCache,
-    cached: ResolvedCache | null
-  ): Record<string, unknown> {
-    const resent = new Set((incoming.ortb2?.user?.eids ?? []).map((eid) => eid.source));
-    const refs: Record<string, unknown> = {};
-
-    for (const { source } of eids) {
-      const ref = (resent.has(source) ? incoming.refs : cached?.refs)?.[source];
-      if (ref !== undefined) {
-        refs[source] = ref;
-      }
-    }
-
-    return refs;
   }
 
   // The private key is in both lists, and the public key can be unset.

@@ -38,12 +38,22 @@ describe("resolveRefs", () => {
     expect(resolveRefs([eid("uidapi.com")] as any)).toEqual({});
   });
 
-  it("ignores malformed and inherited-key refs", () => {
+  it("ignores non-object and inherited-key refs", () => {
     const bySource = resolveRefs(
       [refEid("uidapi.com", "0"), refEid("id5-sync.com", "constructor")] as any,
-      { "0": { refresh_token: "rt" } } as any
+      { "0": "not-an-object" } as any
     );
     expect(bySource).toEqual({});
+  });
+
+  it("keeps every source's ref, not only UID2's", () => {
+    const uid2 = ref();
+    const id5 = { signature: "sig", original_uid: "o" };
+    const bySource = resolveRefs([refEid("uidapi.com", "0"), refEid("id5-sync.com", "1")] as any, {
+      "0": uid2,
+      "1": id5,
+    });
+    expect(bySource).toEqual({ "uidapi.com": uid2, "id5-sync.com": id5 });
   });
 });
 
@@ -246,6 +256,17 @@ describe("mergeCache", () => {
 
     expect("_ref" in (merged.ortb2!.user!.eids![0] as any)).toBe(false);
     expect(getRefData(merged, "uidapi.com")).toBeNull();
+  });
+
+  it("carries a non-UID2 ref for an omitted source and replaces it when the source is re-sent", () => {
+    const oldCache = cache([eid("id5-sync.com"), eid("criteo.com")], {
+      refs: { "id5-sync.com": { signature: "old" }, "criteo.com": { some: "kept" } },
+    });
+    const newCache = cache([eid("id5-sync.com")], { refs: { "id5-sync.com": { signature: "new" } } });
+
+    const { merged } = mergeCache(newCache as any, oldCache as any);
+
+    expect(merged.refs).toEqual({ "id5-sync.com": { signature: "new" }, "criteo.com": { some: "kept" } });
   });
 
   it("tolerates null inputs", () => {

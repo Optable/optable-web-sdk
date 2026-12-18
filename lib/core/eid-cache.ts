@@ -1,8 +1,9 @@
 // Merges a fresh targeting or tokenize response into a wrapper's rolling EID
 // cache. Merge rules are documented in eid-cache.md; inputs are never mutated.
 //
-// UID2 refresh material lives in the cache's refs sidecar, keyed by EID
-// source — never on the EIDs themselves. Cached EIDs are wire EIDs: every
+// Each source's ref from the response — UID2 refresh material, or whatever
+// edge sends for another source — lives in the cache's refs sidecar, keyed by
+// EID source, never on the EIDs themselves. Cached EIDs are wire EIDs: every
 // consumer can hand them to bidding as-is, with nothing to strip.
 
 // UID2 refresh material: the refresh response body, referenced from the
@@ -61,14 +62,18 @@ export function isUid2RefData(value: unknown): value is Uid2RefData {
   );
 }
 
-// The validated ref data an EID points at via uids[0].ext.optable.ref.
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+// The ref an EID points at via uids[0].ext.optable.ref, whichever source's it is.
 // Own-property lookup only: an inherited key like "constructor" must not resolve.
-function refFor(eid: CachedEid, refs?: Record<string, unknown>): Uid2RefData | undefined {
+function refFor(eid: CachedEid, refs?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!refs) return undefined;
   const refKey = eid.uids?.[0]?.ext?.optable?.ref;
   if (refKey === undefined || !Object.prototype.hasOwnProperty.call(refs, refKey)) return undefined;
   const ref = refs[refKey];
-  return isUid2RefData(ref) ? ref : undefined;
+  return isRecord(ref) ? ref : undefined;
 }
 
 // Builds the cache's source-keyed refs sidecar from a response's EIDs and its
@@ -76,8 +81,11 @@ function refFor(eid: CachedEid, refs?: Record<string, unknown>): Uid2RefData | u
 //
 // One entry per source, where the opaque keying could hold several: the last
 // EID for a source wins, matching which one mergeCache keeps.
-export function resolveRefs(eids: CachedEid[], refs?: Record<string, unknown>): Record<string, Uid2RefData> {
-  const bySource: Record<string, Uid2RefData> = {};
+export function resolveRefs(
+  eids: CachedEid[],
+  refs?: Record<string, unknown>
+): Record<string, Record<string, unknown>> {
+  const bySource: Record<string, Record<string, unknown>> = {};
   eids.forEach((eid) => {
     const ref = refFor(eid, refs);
     if (ref) {
@@ -93,6 +101,13 @@ export function resolveRefs(eids: CachedEid[], refs?: Record<string, unknown>): 
 export function getRefData(cache: ResolvedCache | null | undefined, source: string): Uid2RefData | null {
   const ref = cache?.refs?.[source];
   return isUid2RefData(ref) && ref.refresh_token && ref.refresh_response_key ? ref : null;
+}
+
+function refOf(cache: ResolvedCache | null | undefined, source: string): Record<string, unknown> | undefined {
+  const refs = cache?.refs;
+  if (!refs || !Object.prototype.hasOwnProperty.call(refs, source)) return undefined;
+  const ref = refs[source];
+  return isRecord(ref) ? ref : undefined;
 }
 
 // UID2 tokens carry a refresh_from timestamp; past it they need refreshing.
@@ -155,14 +170,14 @@ export function mergeCache(
   });
 
   const eidMap = new Map<string, CachedEid>();
-  const refs: Record<string, Uid2RefData> = {};
+  const refs: Record<string, Record<string, unknown>> = {};
 
   // Every old EID is a candidate, contested sources included: the collision is
   // settled below rather than by arrival order.
   oldEids.forEach((eid) => {
     if (!eid.uids?.length) return;
     eidMap.set(eid.source, copyOf(eid));
-    const ref = getRefData(oldObj, eid.source);
+    const ref = refOf(oldObj, eid.source);
     if (ref) {
       refs[eid.source] = ref;
     }
@@ -182,7 +197,7 @@ export function mergeCache(
     }
 
     eidMap.set(eid.source, copyOf(eid));
-    const ref = getRefData(newObj, eid.source);
+    const ref = refOf(newObj, eid.source);
     if (ref) {
       refs[eid.source] = ref;
     } else {
@@ -207,8 +222,9 @@ export function mergeCache(
   };
 
   eidMap.forEach((eid) => {
-    if (eid.source === UID2_SOURCE && isUid2Stale(merged, eid.source)) {
-      staleUid2s.push({ source: eid.source, ref: refs[eid.source] });
+    const ref = getRefData(merged, eid.source);
+    if (ref && eid.source === UID2_SOURCE && isUid2Stale(merged, eid.source)) {
+      staleUid2s.push({ source: eid.source, ref });
     }
   });
 

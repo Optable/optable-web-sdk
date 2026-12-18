@@ -52,7 +52,7 @@ So anything read back out of storage is ready to merge as-is, and anything comin
 - Cached EIDs from sources absent in the new response are carried over.
 - Each EID keeps at most `maxUidsPerEid` UIDs (default 2). `setTargeting` passes `Infinity`.
 - `ortb2.user.data` comes from the new response, falling back to the cached one.
-- A source's `refs` entry comes from the response that re-sent it, or from the cache when it was carried over. `setTargeting` re-derives these rather than taking `mergeCache`'s, which keeps UID2 entries only.
+- A source's `refs` entry comes from the response that re-sent it, or from the cache when it was carried over. Every source's ref is kept, not only UID2's.
 - The inputs are never mutated. The merged cache is built from copies.
 
 ## Non-overriding matchers
@@ -69,7 +69,7 @@ Listing a publisher's own domains is what lets a targeting call resolved with `s
 
 ## UID2 refresh material
 
-`replaceCache` validates the refresh material a response points at and keys it by EID `source`, dropping the `ext.optable.ref` pointers. `mergeCache` then carries those entries across merges and returns sources past their `refresh_from` as `staleUid2s` (`{ source, ref }` pairs); pass them to the [UID2 refresh addon](../addons/uid2-refresh.md)'s `refreshStaleUid2s(config, staleUid2s)` to refresh each and apply the outcome to the cache. On a page that merges no response, there is no such list; the addon's `refreshStaleUid2sFromCache(config)` reads the stored cache instead and refreshes what it finds.
+`replaceCache` keys every ref a response points at by EID `source`, whichever source sent it, dropping the `ext.optable.ref` pointers. `mergeCache` then carries those entries across merges and returns sources past their `refresh_from` as `staleUid2s` (`{ source, ref }` pairs); pass them to the [UID2 refresh addon](../addons/uid2-refresh.md)'s `refreshStaleUid2s(config, staleUid2s)` to refresh each and apply the outcome to the cache. On a page that merges no response, there is no such list; the addon's `refreshStaleUid2sFromCache(config)` reads the stored cache instead and refreshes what it finds.
 
 A source's refs entry follows its EID: replaced when the source is re-resolved, dropped when it is evicted or the new response carries no ref for it.
 
@@ -81,7 +81,7 @@ Caches written by earlier wrappers carried refresh material as `_ref` on the EID
 | --------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | `mergeCache`    | `(newObj, oldObj, options?) => { merged, staleUid2s }` | Merge a fresh response into the cached one. Both in cache format.    |
 | `replaceCache`  | `(response) => response`                               | Convert a wire response to cache format. Idempotent.                 |
-| `resolveRefs`   | `(eids, refs?) => Record<string, Uid2RefData>`         | Build a source-keyed refs map from a response's opaque-keyed one.    |
+| `resolveRefs`   | `(eids, refs?) => Record<string, object>`              | Build a source-keyed refs map from a response's opaque-keyed one.    |
 | `getRefData`    | `(cache, source) => Uid2RefData \| null`               | The source's refs entry when it can drive a refresh.                 |
 | `isUid2Stale`   | `(cache, source?) => boolean`                          | True when the source's ref is past `refresh_from`. Defaults to UID2. |
 | `isUid2RefData` | `(value) => value is Uid2RefData`                      | Shape guard for refresh material.                                    |
