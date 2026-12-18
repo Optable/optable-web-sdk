@@ -93,7 +93,7 @@ async function fetch<T>(path: string, config: ResolvedConfig, init?: RequestInit
   const data = contentType?.startsWith("application/json") ? await response.json() : await response.text();
 
   if (!response.ok) {
-    throw new Error(data.error);
+    throw new Error(data?.error || `HTTP ${response.status}`);
   }
 
   if (data.passport) {
