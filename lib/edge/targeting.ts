@@ -2,6 +2,7 @@ import type { ResolvedConfig, MatcherOverride } from "../config";
 import { determineABTest } from "./abTest";
 import { fetch } from "../core/network";
 import { LocalStorage } from "../core/storage";
+import { DEFAULT_RESOLVED_CACHE_KEY } from "../core/storage-keys";
 import { isBot } from "../addons/botDetection";
 import * as ortb2 from "iab-openrtb/v26";
 import * as adcom from "iab-adcom";
@@ -40,11 +41,17 @@ type TargetingResponse = {
   resolved_ids?: string[];
   // A/B test ID
   ab_test_id?: string;
-  // Split test Assignment
+  // Split test's variant label that served the request.
   split_test_assignment?: string;
+  // Split test's slug
+  split_test?: string;
+  // Integration's slug (attached to the variant) that served the request
+  integration?: string;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
+
+export const SPLIT_TEST_CONTROL = "test";
 
 async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise<TargetingResponse> {
   const searchParams = new URLSearchParams();
@@ -93,8 +100,18 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
       abTest?.skipResolvers?.length ||
       abTest?.matcher_override?.length
     );
+    // A held-out visitor must not keep previously cached EIDs.
+    const heldOut = response.split_test_assignment === SPLIT_TEST_CONTROL;
+    if (heldOut) {
+      ls.clearTargeting();
+      try {
+        localStorage.removeItem(config.resolvedCacheKey ?? DEFAULT_RESOLVED_CACHE_KEY);
+      } catch {
+        // localStorage unavailable
+      }
+    }
     const stored = ls.setTargeting(response, {
-      merge: !armRestrictedResolution,
+      merge: !armRestrictedResolution && !heldOut,
       requestIds: [...req.ids, ...(req.hids ?? [])],
     });
 

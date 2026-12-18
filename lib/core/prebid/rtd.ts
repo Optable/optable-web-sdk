@@ -2,6 +2,7 @@
 import { targetingEventName } from "../events/cache-refresh";
 import { flagEnabled } from "../flags";
 import { consoleLog } from "../log";
+import { DEFAULT_RESOLVED_CACHE_KEY } from "../storage-keys";
 import { CONTEXTUAL_DATA_NAME, ContextualPrebidORTB2 } from "../../edge/contextual_segments";
 import type { ContextualSegmentsResponse } from "../../edge/contextual_segments";
 
@@ -173,7 +174,7 @@ function forceGlobalRouting(): void {
 // Helper function to get targeting data from cache
 function targetingFromCache(config: RTDConfig = {} as RTDConfig): TargetingData | null {
   try {
-    return JSON.parse(localStorage.getItem(config.optableCacheTargeting ?? "OPTABLE_RESOLVED") || "null");
+    return JSON.parse(localStorage.getItem(config.optableCacheTargeting ?? DEFAULT_RESOLVED_CACHE_KEY) || "null");
   } catch (error) {
     config.log("error", "Failed to parse cached targeting data:", error);
     return null;
@@ -473,7 +474,7 @@ function buildRTD(options: RTDOptions = {}): RTDConfig {
       : options.skipMerge !== undefined
         ? options.skipMerge
         : () => false,
-    optableCacheTargeting: options.optableCacheTargeting ?? "OPTABLE_RESOLVED",
+    optableCacheTargeting: options.optableCacheTargeting ?? DEFAULT_RESOLVED_CACHE_KEY,
     matcherFilter: options.matcherFilter ?? [],
     matcherExclude: options.matcherExclude ?? [],
     mergeStrategy: options.mergeStrategy,

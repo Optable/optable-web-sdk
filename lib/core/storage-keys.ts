@@ -2,6 +2,9 @@ import type { ResolvedConfig } from "../config";
 
 const pairStorageKey = "_optable_pairId";
 
+// Default localStorage key of the rolling EID cache.
+const DEFAULT_RESOLVED_CACHE_KEY = "OPTABLE_RESOLVED";
+
 type StorageKeys = { write: string[]; read: string[] };
 
 export function encodeBase64(str: string): string {
@@ -85,6 +88,7 @@ function generatePassportKeys(config: ResolvedConfig): StorageKeys {
 
 export type { StorageKeys };
 export {
+  DEFAULT_RESOLVED_CACHE_KEY,
   generateSiteKeys,
   generatedPairKeys,
   generatePassportKeys,

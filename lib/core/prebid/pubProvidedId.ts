@@ -1,5 +1,6 @@
 import { withoutLegacyRef } from "../eid-cache";
 import { debugLog } from "../log";
+import { DEFAULT_RESOLVED_CACHE_KEY } from "../storage-keys";
 
 // Delivers cached EIDs to prebid through the pubProvidedId user-id submodule,
 // for integrations that don't use the RTD module.
@@ -24,7 +25,6 @@ type PubProvidedIdOptions = {
   isControlGroup?: () => boolean;
 };
 
-const DEFAULT_CACHE_KEY = "OPTABLE_RESOLVED";
 // Marks the prebid global whose ID vendors have had their one unfiltered
 // refresh. Per instance, and per page since the global is.
 const REFRESHED_ALL_KEY = "__optableRefreshedAllUserIds";
@@ -47,7 +47,7 @@ export function mergeIntoPubProvidedId(options: PubProvidedIdOptions = {}): void
   const instances = options.instances ?? ["pbjs"];
   // A cache written by an older wrapper still carries _ref until this SDK
   // rewrites it, and the first merge can run before that happens.
-  const ourEids = (options.eids ?? cachedEids(options.cacheKey ?? DEFAULT_CACHE_KEY)).map(withoutLegacyRef);
+  const ourEids = (options.eids ?? cachedEids(options.cacheKey ?? DEFAULT_RESOLVED_CACHE_KEY)).map(withoutLegacyRef);
 
   instances.forEach((instanceName) => {
     if (!ourEids.length) {
