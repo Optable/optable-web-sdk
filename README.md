@@ -11,6 +11,7 @@ JavaScript SDK for integrating with an [Optable Data Connectivity Node (DCN)](ht
 - [Domains and Cookies](#domains-and-cookies)
   - [LocalStorage](#localstorage)
 - [Using the NPM module](#using-the-npm-module)
+  - [Entry points](#entry-points)
 - [Initialization Configuration (`InitConfig`)](#initialization-configuration-initconfig)
   - [Required Keys](#required-keys)
   - [Optional Keys](#optional-keys)
@@ -144,6 +145,37 @@ const sdk = new OptableSDK({ host: "dcn.customer.com", site: "my-site", cookies:
 Note that the default is `cookies: true` and will be inferred if you do not specify the `cookies` parameter at all.
 
 ## Using the NPM module
+
+### Entry points
+
+Import addons and helpers by entry name, for example `import { getFlags } from "@optable/web-sdk/flags";`. Paths under `@optable/web-sdk/lib/dist/` still resolve but are deprecated.
+
+| Entry                                    | Main exports                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@optable/web-sdk`                       | `OptableSDK`, `InitConfig`                                                                                  |
+| `@optable/web-sdk/ab-test-assignment`    | `setupAB`                                                                                                   |
+| `@optable/web-sdk/bot-detection`         | `isBot`                                                                                                     |
+| `@optable/web-sdk/cache-refresh`         | `targetingEventName`, the name of the `window` event sent when the targeting cache changes                  |
+| `@optable/web-sdk/commands`              | `OptableCommands`                                                                                           |
+| `@optable/web-sdk/eid-cache`             | `mergeCache`, `replaceCache`                                                                                |
+| `@optable/web-sdk/flags`                 | `getFlags`, `flagEnabled`, `persistFlagsFromURL`                                                            |
+| `@optable/web-sdk/gam-signal-enrichment` | `setGAMSignalEnrichment`                                                                                    |
+| `@optable/web-sdk/geo-routing`           | `getGeoRouting`                                                                                             |
+| `@optable/web-sdk/gpt`                   | `setContextualTargetingInGAM`. Importing it adds `installGPTEventListeners` and `installGPTSecureSignals`   |
+| `@optable/web-sdk/id5`                   | `resolveId5`, `getCachedId5UserId`                                                                          |
+| `@optable/web-sdk/identify-tokenize`     | `identifyAndTokenize`                                                                                       |
+| `@optable/web-sdk/log`                   | `optableMessage`, `debugLog` and `consoleLog`. The first two print only when the `optableDebug` flag is set |
+| `@optable/web-sdk/prebid-analytics`      | `initPrebidAnalytics`, `OptablePrebidAnalytics`                                                             |
+| `@optable/web-sdk/prebid-analytics-v1`   | The earlier `OptablePrebidAnalytics` class, from `lib/addons/prototypes`                                    |
+| `@optable/web-sdk/pub-provided-id`       | `mergeIntoPubProvidedId`                                                                                    |
+| `@optable/web-sdk/rtd`                   | `buildRTD`                                                                                                  |
+| `@optable/web-sdk/secure-signals`        | `secureSignalsFromEids`                                                                                     |
+| `@optable/web-sdk/source-check`          | `checkSourceExists`                                                                                         |
+| `@optable/web-sdk/static-mappings`       | `setStaticMappings`                                                                                         |
+| `@optable/web-sdk/targeting`             | `TargetingOncePerSession`, `SkipTargetingForBots`                                                           |
+| `@optable/web-sdk/traffic-source`        | `getTrafficSource`                                                                                          |
+| `@optable/web-sdk/try-identify`          | Importing it adds `tryIdentifyFromParams`                                                                   |
+| `@optable/web-sdk/uid2-refresh`          | `refreshStaleUid2s`, `refreshStaleUid2sFromCache`                                                           |
 
 ## Initialization Configuration (`InitConfig`)
 
@@ -730,7 +762,7 @@ loadGAM(optable.instance.ctxTargetingKeyValues({ iab_ct_3_1: "ctx_iab" }));
 When GAM is the only consumer, `setContextualTargetingInGAM(sdk, taxonomyKeys?, options?, url?)` wraps the fetch-convert-push sequence into one call: it fetches the segments, converts them with `ctxTargetingKeyValues()` (forwarding `taxonomyKeys` and `options`), and queues a `googletag.pubads().setTargeting()` call per key — creating the `googletag` command queue if the page has none yet. Pass `url` to classify a route other than the current location, as in an SPA:
 
 ```javascript
-import { setContextualTargetingInGAM } from "@optable/web-sdk/lib/dist/addons/gpt";
+import { setContextualTargetingInGAM } from "@optable/web-sdk/gpt";
 
 await setContextualTargetingInGAM(sdk, { iab_ct_3_1: "ctx_iab" });
 ```
@@ -839,7 +871,7 @@ When using the SDK as an NPM package, import `OptablePrebidAnalytics` directly f
 
 ```javascript
 import OptableSDK from "@optable/web-sdk";
-import OptablePrebidAnalytics from "@optable/web-sdk/lib/dist/addons/prebid/analytics";
+import OptablePrebidAnalytics from "@optable/web-sdk/prebid-analytics";
 
 const sdk = new OptableSDK({ host: "dcn.customer.com", site: "my-site", node: "my-node" });
 
@@ -859,7 +891,7 @@ The Optable Web SDK can fetch targeting data from a DCN and map it to be sent to
 The GPT methods (`installGPTEventListeners()` and `installGPTSecureSignals()`) are included in the script-tag bundle. With the NPM package, import the addon once so they are added to `OptableSDK`:
 
 ```javascript
-import "@optable/web-sdk/lib/dist/addons/gpt";
+import "@optable/web-sdk/gpt";
 ```
 
 ### Targeting key values
@@ -1067,7 +1099,7 @@ The signals come from the last cached targeting response, so a first visit insta
 With the npm package:
 
 ```javascript
-import { secureSignalsFromEids } from "@optable/web-sdk/lib/dist/core/secure-signals";
+import { secureSignalsFromEids } from "@optable/web-sdk/secure-signals";
 
 const eids = sdk.targetingFromCache()?.ortb2?.user?.eids ?? [];
 sdk.installGPTSecureSignals(...secureSignalsFromEids(eids, { sources: ["uidapi.com"] }));
@@ -1242,7 +1274,7 @@ For bidder adapters that do not support SDA, but that do support targeting priva
 `buildRTD()` builds the config behind the Optable RTD provider, which merges cached EIDs into the auction's `ortb2Fragments` with per-source bidder routing and merge strategies. With `waitForTargeting: true` it waits (up to Prebid's `auctionDelay`) for the targeting response when the cache has no EIDs yet, and an `isControlGroup` callback gates serving for split tests:
 
 ```typescript
-import { buildRTD } from "@optable/web-sdk/lib/dist/core/prebid/rtd";
+import { buildRTD } from "@optable/web-sdk/rtd";
 
 const rtd = buildRTD({ waitForTargeting: true, isControlGroup: () => isControlGroup });
 ```
@@ -1270,7 +1302,7 @@ The above example uses various personalization tags as documented in [Braze's us
 `tryIdentifyFromParams()` is included in the script-tag bundle. With the NPM package, import the addon once so it is added to `OptableSDK`:
 
 ```javascript
-import "@optable/web-sdk/lib/dist/addons/try-identify";
+import "@optable/web-sdk/try-identify";
 ```
 
 On your website destination page, you can call a helper method provided by the SDK which will attempt to parse and validate a given query string parameter as EID (defaults to **oeid**), when found, it will automatically trigger a call to Optable's **identify** API.
@@ -1306,7 +1338,7 @@ For example:
 `identifyAndTokenize(sdk, id, options?)` is the publisher-facing identity entry point: it normalizes a hashed email (bare ids get the `e:` prefix; already-prefixed and `utiq:` ids pass through), calls `identify` (in the control group too), and — outside the control group — tokenizes the id and merges the resulting EIDs into the rolling cache, announcing the write with the `optable-targeting:change` event. It skips repeat calls for the same id in a session, `identify` included (`OPTABLE_TOKENIZE_DONE` holds a fingerprint of the last id, never the id itself, so signing in as someone else in the same tab resolves them; switching back to the first id runs it again), re-runnable with the `optableForceTokenize` flag, and the guard resets on error so a failed tokenize can retry:
 
 ```javascript
-import { identifyAndTokenize } from "@optable/web-sdk/lib/dist/core/identify-tokenize";
+import { identifyAndTokenize } from "@optable/web-sdk/identify-tokenize";
 
 window.optable.identifyAndTokenize = (id) => identifyAndTokenize(sdk, id, { isControlGroup: () => isControlGroup });
 ```
@@ -1417,7 +1449,7 @@ A bare flag name means enabled, `=0` means explicitly off. Flags supplied in the
 Use `flagEnabled()` for on/off flags, and `getFlags()` when a flag has more than two meanings:
 
 ```typescript
-import { flagEnabled, getFlags } from "@optable/web-sdk/lib/dist/core/flags";
+import { flagEnabled, getFlags } from "@optable/web-sdk/flags";
 
 if (flagEnabled("optableDebug")) {
   console.log("[wrapper]", ...args);
@@ -1522,7 +1554,7 @@ type NodeTargetingRule = {
 The geo-routing addon maps a visitor's region code to the Optable edge host that should serve them, so that a single SDK bundle can route traffic to the right regional edge.
 
 ```typescript
-import { getGeoRouting } from "@optable/web-sdk/lib/dist/addons/geo-routing";
+import { getGeoRouting } from "@optable/web-sdk/geo-routing";
 
 const host = getGeoRouting(visitorRegion); // e.g. "us.edge.optable.co" for "US"
 
@@ -1546,7 +1578,7 @@ For the full region table and custom `GeoMap` usage, see the [geo-routing addon 
 The bot detection addon identifies requests coming from known bots and crawlers, so a wrapper can skip work that only makes sense for real visitors — edge calls, identity resolution, analytics samples. It is a pure function over the user agent, with no network calls or storage access.
 
 ```typescript
-import { isBot } from "@optable/web-sdk/lib/dist/addons/botDetection";
+import { isBot } from "@optable/web-sdk/bot-detection";
 
 if (isBot()) {
   return; // Skip targeting and analytics for this request.
@@ -1558,7 +1590,7 @@ With no argument it reads `navigator.userAgent`; pass a string to test one expli
 To skip the targeting call for bots, use `SkipTargetingForBots()`. It calls `isBot()` and, for a bot, sets the session marker that `TargetingOncePerSession()` checks (see below), so that helper skips the edge call too:
 
 ```typescript
-import { SkipTargetingForBots } from "@optable/web-sdk/lib/dist/edge/targeting";
+import { SkipTargetingForBots } from "@optable/web-sdk/targeting";
 
 if (!SkipTargetingForBots()) {
   await sdk.targeting();
@@ -1568,7 +1600,7 @@ if (!SkipTargetingForBots()) {
 To resolve targeting at most once per session, use `TargetingOncePerSession()`. The marker is `sessionStorage["OPTABLE_TARGETING_DONE"]`, and the `optableForceTargeting` flag overrides it.
 
 ```typescript
-import { TargetingOncePerSession } from "@optable/web-sdk/lib/dist/edge/targeting";
+import { TargetingOncePerSession } from "@optable/web-sdk/targeting";
 
 const response = await TargetingOncePerSession(sdk);
 ```
@@ -1584,7 +1616,7 @@ Matching is substring-based and case-insensitive, covering generic crawlers, hea
 The command queue addon lets a page interact with a wrapper loaded via an async script tag before the script has arrived, in the style of `googletag.cmd` and `pbjs.que`. The page queues functions on a plain-array stub; the wrapper replaces the stub with an instance, which drains the queue and executes later pushes immediately.
 
 ```typescript
-import { OptableCommands } from "@optable/web-sdk/lib/dist/addons/commands";
+import { OptableCommands } from "@optable/web-sdk/commands";
 
 window.optable.cmd = new OptableCommands(window.optable.cmd || []);
 ```
@@ -1596,7 +1628,7 @@ For the page-side stub and behaviour details, see the [command queue addon READM
 The EID cache merge module maintains a rolling EID cache across targeting and tokenize calls. New EIDs replace cached ones with the same source, sources absent from the new response are carried over, and UID2 EIDs past their refresh deadline are returned for the caller to refresh.
 
 ```typescript
-import { mergeCache, replaceCache } from "@optable/web-sdk/lib/dist/core/eid-cache";
+import { mergeCache, replaceCache } from "@optable/web-sdk/eid-cache";
 
 const cached = JSON.parse(localStorage.getItem("OPTABLE_RESOLVED") || "null");
 const { merged, staleUid2s } = mergeCache(replaceCache(await sdk.targeting()), cached);
@@ -1612,7 +1644,7 @@ For the merge rules and UID2 ref handling, see the [EID cache README](lib/core/e
 The UID2 refresh addon refreshes cached UID2 tokens directly against the UID2 operator, without a round trip to the Optable edge, and writes the outcome back to the targeting cache (a new token on success, the EID removed on opt-out or an invalid/expired token).
 
 ```typescript
-import { refreshStaleUid2s, refreshStaleUid2sFromCache } from "@optable/web-sdk/lib/dist/addons/uid2-refresh";
+import { refreshStaleUid2s, refreshStaleUid2sFromCache } from "@optable/web-sdk/uid2-refresh";
 
 // After merging a response into the cache:
 const { merged, staleUid2s } = mergeCache(replaceCache(response), cached);
@@ -1629,7 +1661,7 @@ Neither call throws into the page; failures are logged under `optableDebug`. The
 The pubProvidedId module delivers cached EIDs to prebid through the `pubProvidedId` user-id submodule, for integrations that don't use the RTD module. EIDs from other providers are preserved, ours are replaced by source, and the work queues on the prebid global so it also runs before prebid has loaded. An `isControlGroup` callback gates delivery for split tests, the same way `buildRTD` takes one.
 
 ```typescript
-import { mergeIntoPubProvidedId } from "@optable/web-sdk/lib/dist/core/prebid/pubProvidedId";
+import { mergeIntoPubProvidedId } from "@optable/web-sdk/pub-provided-id";
 
 mergeIntoPubProvidedId({ instances: ["pbjs"], isControlGroup: () => isControlGroup });
 ```
@@ -1643,7 +1675,7 @@ For behavior details and options, see the [pubProvidedId README](lib/core/prebid
 The static mappings helper applies a wrapper's customer configuration defaults onto `window.optable`, so values a publisher sets on the page before the wrapper script loads always win. Plain-object config sections merge recursively; any other default only fills in a value the publisher left `null` or `undefined`.
 
 ```typescript
-import { setStaticMappings } from "@optable/web-sdk/lib/dist/core/staticMappings";
+import { setStaticMappings } from "@optable/web-sdk/static-mappings";
 
 setStaticMappings({
   defaultSite: "customer-sdk",
@@ -1658,8 +1690,8 @@ For the merge rules and a full wrapper example, see the [static mappings README]
 `resolveId5(partnerId, options?)` resolves an [ID5](https://id5.io/) user id, loading the ID5 API on demand: QA flags first, then a local 7-day cache (its own key per partner, `OPTABLE_ID5:<partnerId>`), then a live resolution with ID5's own A/B holdout disabled. Live resolution is bounded (2s default, `timeoutMs` option) and resolves `null` on timeout, load failure, partner-id mismatch or the ID5 `"0"` placeholder. Pass the bot detection addon's `isBot` to skip live resolution for crawlers:
 
 ```javascript
-import { resolveId5 } from "@optable/web-sdk/lib/dist/core/id5";
-import { isBot } from "@optable/web-sdk/lib/dist/addons/botDetection";
+import { resolveId5 } from "@optable/web-sdk/id5";
+import { isBot } from "@optable/web-sdk/bot-detection";
 
 const id5Id = await resolveId5(id5PartnerId, {
   isBot,
@@ -1674,7 +1706,7 @@ The `optableResolveID5ID` and `optableResolveId5` [QA flags](#qa-and-debug-flags
 Reading the cache directly takes the same gate, as a required argument, so a cached user id cannot be read out of storage without stating a consent position:
 
 ```javascript
-import { getCachedId5UserId } from "@optable/web-sdk/lib/dist/core/id5";
+import { getCachedId5UserId } from "@optable/web-sdk/id5";
 
 const cached = getCachedId5UserId(id5PartnerId, () => sdk.dcn.consent.deviceAccess);
 ```
@@ -1684,7 +1716,7 @@ const cached = getCachedId5UserId(id5PartnerId, () => sdk.dcn.consent.deviceAcce
 The source check addon verifies that a page's site slug has a matching source configured in the DCN before the SDK is constructed, falling back to a default source when it does not — so multi-site publishers keep default enrichment on domains that were never provisioned.
 
 ```typescript
-import { checkSourceExists } from "@optable/web-sdk/lib/dist/addons/sourceCheck";
+import { checkSourceExists } from "@optable/web-sdk/source-check";
 
 window.optable.site = await checkSourceExists({
   site: window.optable.site,
@@ -1700,7 +1732,7 @@ The result is cached in `sessionStorage`, so the probe runs at most once per ses
 `setupAB` assigns each visitor to a variant with traffic weighting, keeps the assignment sticky in `localStorage` (with a `sessionStorage` override for testing), and can stamp the variant onto Prebid.js bid requests for the Prebid analytics addon. Unlike the `abTests` config option, which picks a server-side test per targeting call, it is a client-side, per-visitor split.
 
 ```javascript
-import { setupAB } from "@optable/web-sdk/lib/dist/addons/abTestAssignment";
+import { setupAB } from "@optable/web-sdk/ab-test-assignment";
 
 const ab = setupAB({
   variants: [{ id: "production" }, { id: "test", trafficPercentage: 5 }],
@@ -1718,7 +1750,7 @@ For options and Prebid integration, see the [A/B test assignment addon README](l
 `getTrafficSource()` classifies how the visitor arrived as one of `direct`, `internal`, `paid`, `campaign`, `email`, `organic_search`, `social` or `referral`, from the referrer and UTM / click-ID parameters, and returns `{ trafficSource, referrer? }`. Only the referring hostname is reported, never the full URL. The first non-internal classification is cached in `sessionStorage` under `optableTrafficSource` and reused for the rest of the tab session. The Prebid analytics addon adds it to every payload.
 
 ```typescript
-import { getTrafficSource } from "@optable/web-sdk/lib/dist/core/traffic-source";
+import { getTrafficSource } from "@optable/web-sdk/traffic-source";
 
 const { trafficSource, referrer } = getTrafficSource();
 ```
@@ -1728,7 +1760,7 @@ const { trafficSource, referrer } = getTrafficSource();
 `setGAMSignalEnrichment({ control, enriched, context? })` sets a page-level GAM key-value, `optableEnrichment`, for measuring Optable's impact in GAM reporting. Its value is `<treatment|control>,<enriched|empty>,<context|nocontext>`. It is set through `googletag.setConfig`, so it merges with the page's other targeting, and it fails silently on GPT versions without `setConfig`.
 
 ```typescript
-import { setGAMSignalEnrichment } from "@optable/web-sdk/lib/dist/core/gam-signal-enrichment";
+import { setGAMSignalEnrichment } from "@optable/web-sdk/gam-signal-enrichment";
 
 setGAMSignalEnrichment({ control: isControlGroup, enriched: hasCachedEids, context: true });
 ```

@@ -5,7 +5,7 @@
 ## Usage
 
 ```js
-import { buildRTD } from "@optable/web-sdk/lib/dist/core/prebid/rtd";
+import { buildRTD } from "@optable/web-sdk/rtd";
 
 const rtd = buildRTD({
   waitForTargeting: true,

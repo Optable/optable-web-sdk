@@ -5,7 +5,7 @@ Verifies that a page's site slug has a matching source configured in the DCN bef
 ## Usage
 
 ```js
-import { checkSourceExists } from "@optable/web-sdk/lib/dist/addons/sourceCheck";
+import { checkSourceExists } from "@optable/web-sdk/source-check";
 
 window.optable.site = await checkSourceExists({
   site: window.optable.site,

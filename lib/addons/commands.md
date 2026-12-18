@@ -19,7 +19,7 @@ The page defines a plain-array stub and queues calls against it:
 During initialization the wrapper swaps the stub for an instance:
 
 ```js
-import { OptableCommands } from "@optable/web-sdk/lib/dist/addons/commands";
+import { OptableCommands } from "@optable/web-sdk/commands";
 
 window.optable.cmd = new OptableCommands(window.optable.cmd || []);
 ```

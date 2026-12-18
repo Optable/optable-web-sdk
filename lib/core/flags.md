@@ -30,7 +30,7 @@ Two accessors, and picking the right one matters.
 **`flagEnabled(key)`** — for on/off flags. Returns `true` when the flag carries a value that is not `"0"`. An empty value counts as disabled:
 
 ```js
-import { flagEnabled } from "@optable/web-sdk/lib/dist/core/flags";
+import { flagEnabled } from "@optable/web-sdk/flags";
 
 if (flagEnabled("optableDebug")) {
   console.log("[wrapper]", ...args);
@@ -40,7 +40,7 @@ if (flagEnabled("optableDebug")) {
 **`getFlags()`** — for flags with more than two meanings, where you need the raw value:
 
 ```js
-import { getFlags } from "@optable/web-sdk/lib/dist/core/flags";
+import { getFlags } from "@optable/web-sdk/flags";
 
 const controlGroup = getFlags().optableControlGroup;
 if (controlGroup === "1") {
@@ -90,7 +90,7 @@ Both storage steps are wrapped in `try`/`catch`, so a browser with `sessionStora
 A wrapper does not need its own query-string parser. Call `getFlags()` once during initialization to parse the URL and persist every known flag for the session, then read flags wherever needed:
 
 ```js
-import { getFlags, flagEnabled } from "@optable/web-sdk/lib/dist/core/flags";
+import { getFlags, flagEnabled } from "@optable/web-sdk/flags";
 
 getFlags(); // parse + persist for the session
 
@@ -106,7 +106,7 @@ Call it before anything that reads a flag. Addons that read flags internally —
 A bundle with flags of its own that don't belong in the shared key list can additionally call `persistFlagsFromURL()` with those keys. They follow the same URL rules (a bare key means `"1"`) and are persisted to `sessionStorage` for the bundle to read back directly — they do not appear in the typed `Flags` object:
 
 ```js
-import { persistFlagsFromURL } from "@optable/web-sdk/lib/dist/core/flags";
+import { persistFlagsFromURL } from "@optable/web-sdk/flags";
 
 persistFlagsFromURL(["optableMyBundleFlag"]);
 

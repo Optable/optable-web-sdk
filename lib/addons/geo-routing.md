@@ -7,7 +7,7 @@ It is a pure lookup. It performs no network calls, does no geolocation of its ow
 ## Usage
 
 ```js
-import { getGeoRouting } from "@optable/web-sdk/lib/dist/addons/geo-routing";
+import { getGeoRouting } from "@optable/web-sdk/geo-routing";
 
 const host = getGeoRouting(visitorRegion); // "us.edge.optable.co" for "US"
 if (host) {
@@ -38,7 +38,7 @@ const host = getGeoRouting(visitorRegion) ?? "us.edge.optable.co";
 Pass a `GeoMap` as the second argument to support region codes outside the default set, or to point them at different hosts:
 
 ```js
-import { getGeoRouting, DEFAULT_GEO_MAP } from "@optable/web-sdk/lib/dist/addons/geo-routing";
+import { getGeoRouting, DEFAULT_GEO_MAP } from "@optable/web-sdk/geo-routing";
 
 const host = getGeoRouting(visitorRegion, {
   ...DEFAULT_GEO_MAP,
