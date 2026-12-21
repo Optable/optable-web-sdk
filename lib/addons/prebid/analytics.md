@@ -42,19 +42,21 @@ The addon reports a per-bid `splitTestAssignment`, read verbatim from the bid's
 `ortb2Imp.ext.optable.splitTestAssignment` (it does no transformation). The value
 appears in the payload as `bidderRequests[].bids[].splitTestAssignment`.
 
-On `auctionEnd`, the addon stamps each bid from the SDK's cached targeting response:
+On `auctionEnd`, the addon copies the `split_test` object of the SDK's cached
+targeting response onto each bid as `ortb2Imp.ext.optable.splitTest`, and sends it
+in the payload as `bidderRequests[].bids[].splitTest`:
 
-| Targeting response      | `ortb2Imp.ext.optable` and payload `bids[]` | Description                                 |
-| ----------------------- | ------------------------------------------- | ------------------------------------------- |
-| `split_test_assignment` | `splitTestAssignment`                       | Label of the variant serving the request.   |
-| `split_test`            | `splitTest`                                 | Slug of the split test.                     |
-| `integration`           | `integration`                               | Slug of the integration behind the variant. |
+| Field   | Description                               |
+| ------- | ----------------------------------------- |
+| `label` | Label of the variant serving the request. |
+| `slug`  | Slug of the split test.                   |
 
-The three fields are written together and replace a label already on the bid, for
-example from the [`setupAB` addon](../abTestAssignment.md). When the response has no
-`split_test_assignment`, nothing is stamped and an existing label is kept.
+The object is copied whole, so fields added to it later are sent too. It replaces a
+`splitTestAssignment` label already on the bid, for example from the
+[`setupAB` addon](../abTestAssignment.md). When the response has no `split_test.label`,
+nothing is stamped and an existing label is kept.
 
-When the label is `test` (the held-out group), the SDK clears the previously cached
+When `split_test.label` is `test` (the held-out group), the SDK clears the previously cached
 targeting and the rolling EID cache before storing the response, so the visitor keeps
 no earlier EIDs. Set `resolvedCacheKey` in the SDK config if that cache uses a key
 other than `OPTABLE_RESOLVED`.
@@ -156,7 +158,7 @@ traffic. The processor does not filter on the tag, so they still count in aggreg
 
 Each sampled auction sends an `optable.prebid.auction` event with, among others:
 `bidderRequests` (with per-bid `status`, `cpm`, `size`, `splitTestAssignment`,
-`splitTest`, `integration`),
+`splitTest`),
 `optableMatchers`, `optableSources`, `optableTargetingDone`, `optableSampling`,
 `optableAnalyticsForced`, `liveintentEIDs`
 (with per-bidder `hasLiEids` and `liSources`), `intentiqEIDs`, `growthcodeEIDs`,

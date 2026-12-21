@@ -1306,91 +1306,94 @@ describe("OptablePrebidAnalytics", () => {
       new OptablePrebidAnalytics({ ...mockOptableInstance, targetingFromCache: () => cached } as any);
     const auctionEndHandler = (pbjs: any) =>
       pbjs.onEvent.mock.calls.find(([name]: [string]) => name === "auctionEnd")[1];
-
-    it.each([SPLIT_TEST_CONTROL, "production", "production2"])("stamps label %s and the slugs on each bid", (label) => {
-      analytics = withCache({ split_test_assignment: label, split_test: "st", integration: "int" });
-      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
-      const pbjs = { onEvent: jest.fn(), getEvents: () => [] };
-      analytics.setHooks(pbjs);
-
-      const event = auctionEnd([{ bidId: "1" }, { bidId: "2" }]);
-      auctionEndHandler(pbjs)(event);
-
-      event.bidderRequests[0].bids.forEach((b: any) => {
-        expect(b.ortb2Imp.ext.optable).toEqual({ splitTestAssignment: label, splitTest: "st", integration: "int" });
-      });
-    });
-
-    it("stamps missed auctions replayed from getEvents", () => {
-      analytics = withCache({ split_test_assignment: "production", split_test: "st", integration: "int" });
-      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
-      const event = auctionEnd([{ bidId: "1" }]);
-      analytics.setHooks({ onEvent: jest.fn(), getEvents: () => [{ eventType: "auctionEnd", args: event }] });
-
-      expect((event.bidderRequests[0].bids[0] as any).ortb2Imp.ext.optable.splitTestAssignment).toBe("production");
-    });
-
-    it("replaces a label already on the bid, along with the slugs", () => {
-      analytics = withCache({ split_test_assignment: "production", split_test: "st", integration: "int" });
-      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
-      const pbjs = { onEvent: jest.fn(), getEvents: () => [] };
-      analytics.setHooks(pbjs);
-
-      const event = auctionEnd([
-        { bidId: "1", ortb2Imp: { ext: { optable: { splitTestAssignment: SPLIT_TEST_CONTROL } } } },
-      ]);
-      auctionEndHandler(pbjs)(event);
-
-      expect(event.bidderRequests[0].bids[0].ortb2Imp.ext.optable).toEqual({
-        splitTestAssignment: "production",
-        splitTest: "st",
-        integration: "int",
-      });
-    });
-
-    it("keeps a label already on the bid when the response has none", () => {
-      analytics = withCache({});
-      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
-      const pbjs = { onEvent: jest.fn(), getEvents: () => [] };
-      analytics.setHooks(pbjs);
-
-      const event = auctionEnd([{ bidId: "1", ortb2Imp: { ext: { optable: { splitTestAssignment: "production" } } } }]);
-      auctionEndHandler(pbjs)(event);
-
-      expect(event.bidderRequests[0].bids[0].ortb2Imp.ext.optable).toEqual({ splitTestAssignment: "production" });
-    });
-
-    it.each([null, {}])("stamps nothing when the cache is %p", (cached) => {
+    const hooked = (cached: any) => {
       analytics = withCache(cached);
       jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
       const pbjs = { onEvent: jest.fn(), getEvents: () => [] };
       analytics.setHooks(pbjs);
+      return auctionEndHandler(pbjs);
+    };
+
+    it.each([SPLIT_TEST_CONTROL, "production", "production2"])(
+      "stamps the split test with label %s on each bid",
+      (label) => {
+        const onAuctionEnd = hooked({ split_test: { label, slug: "st" } });
+
+        const event = auctionEnd([{ bidId: "1" }, { bidId: "2" }]);
+        onAuctionEnd(event);
+
+        event.bidderRequests[0].bids.forEach((b: any) => {
+          expect(b.ortb2Imp.ext.optable).toEqual({ splitTest: { label, slug: "st" } });
+        });
+      }
+    );
+
+    it("forwards fields the edge adds to the split test", () => {
+      const onAuctionEnd = hooked({ split_test: { label: "production", slug: "st", extra: "x" } });
 
       const event = auctionEnd([{ bidId: "1" }]);
-      auctionEndHandler(pbjs)(event);
+      onAuctionEnd(event);
+
+      expect((event.bidderRequests[0].bids[0] as any).ortb2Imp.ext.optable.splitTest).toEqual({
+        label: "production",
+        slug: "st",
+        extra: "x",
+      });
+    });
+
+    it("stamps missed auctions replayed from getEvents", () => {
+      analytics = withCache({ split_test: { label: "production", slug: "st" } });
+      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
+      const event = auctionEnd([{ bidId: "1" }]);
+      analytics.setHooks({ onEvent: jest.fn(), getEvents: () => [{ eventType: "auctionEnd", args: event }] });
+
+      expect((event.bidderRequests[0].bids[0] as any).ortb2Imp.ext.optable.splitTest.label).toBe("production");
+    });
+
+    it("replaces a splitTestAssignment label already on the bid", () => {
+      const onAuctionEnd = hooked({ split_test: { label: "production", slug: "st" } });
+
+      const event = auctionEnd([
+        { bidId: "1", ortb2Imp: { ext: { optable: { splitTestAssignment: SPLIT_TEST_CONTROL } } } },
+      ]);
+      onAuctionEnd(event);
+
+      expect(event.bidderRequests[0].bids[0].ortb2Imp.ext.optable).toEqual({
+        splitTest: { label: "production", slug: "st" },
+      });
+    });
+
+    it("keeps a label already on the bid when the response has none", () => {
+      const onAuctionEnd = hooked({});
+
+      const event = auctionEnd([{ bidId: "1", ortb2Imp: { ext: { optable: { splitTestAssignment: "production" } } } }]);
+      onAuctionEnd(event);
+
+      expect(event.bidderRequests[0].bids[0].ortb2Imp.ext.optable).toEqual({ splitTestAssignment: "production" });
+    });
+
+    it.each([null, {}, { split_test: { slug: "st" } }])("stamps nothing when the cache is %p", (cached) => {
+      const onAuctionEnd = hooked(cached);
+
+      const event = auctionEnd([{ bidId: "1" }]);
+      onAuctionEnd(event);
 
       expect((event.bidderRequests[0].bids[0] as any).ortb2Imp).toBeUndefined();
     });
 
-    it("sends the label and slugs on bids[]", async () => {
-      analytics = withCache({ split_test_assignment: "production2", split_test: "st", integration: "int" });
-      const pbjs = { onEvent: jest.fn(), getEvents: () => [] };
-      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
-      analytics.setHooks(pbjs);
+    it("sends the split test on bids[]", async () => {
+      const onAuctionEnd = hooked({ split_test: { label: "production2", slug: "st" } });
 
       const event: any = {
         ...auctionEnd([{ bidId: "1", adUnitCode: "ad1" }]),
         bidsReceived: [],
         noBids: [],
       };
-      auctionEndHandler(pbjs)(event);
+      onAuctionEnd(event);
       const payload = await analytics.toWitness(event, []);
 
-      expect(payload.bidderRequests[0].bids[0]).toMatchObject({
-        splitTestAssignment: "production2",
-        splitTest: "st",
-        integration: "int",
-      });
+      expect(payload.bidderRequests[0].bids[0].splitTest).toEqual({ label: "production2", slug: "st" });
+      expect(payload.bidderRequests[0].bids[0].splitTestAssignment).toBeUndefined();
     });
   });
 

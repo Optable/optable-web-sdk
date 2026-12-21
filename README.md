@@ -188,7 +188,7 @@ When creating an instance of `OptableSDK`, you can pass an `InitConfig` object t
   Local storage cache key used to store latest targeting response.
 
 - **`resolvedCacheKey` (string, default: `OPTABLE_RESOLVED`)**
-  Local storage key of the rolling EID cache, cleared when the targeting response puts the visitor in a split test's held-out group (`split_test_assignment: "test"`). Set it when you pass a custom key to the RTD module (`optableCacheTargeting`), or to `pubProvidedId` or `identifyAndTokenize` (`cacheKey`).
+  Local storage key of the rolling EID cache, cleared when the targeting response puts the visitor in a split test's held-out group (`split_test.label` is `"test"`). Set it when you pass a custom key to the RTD module (`optableCacheTargeting`), or to `pubProvidedId` or `identifyAndTokenize` (`cacheKey`).
 
 - **`ois` (boolean, default: `false`)**
   When set to `true`, participates in the [Optable Identity System](#optable-identity-system-ois): the SDK stores the derived OIS ID the DCN returns on the `X-Optable-OID` response header and replays it on subsequent requests, so the DCN recognizes the browser instead of deriving a new identity each visit. Requires a DCN node with OIS ID derivation enabled and device access consent, so it is a no-op otherwise. The `OPTABLE_OID` cookie identity is separate and needs no configuration.

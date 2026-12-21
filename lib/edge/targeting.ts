@@ -31,6 +31,11 @@ type TargetingRequest = {
   hids?: string[];
 };
 
+type SplitTest = {
+  label?: string;
+  slug?: string;
+};
+
 type TargetingResponse = {
   audience?: AudienceIdentifiers[];
   user?: UserIdentifiers[];
@@ -41,12 +46,8 @@ type TargetingResponse = {
   resolved_ids?: string[];
   // A/B test ID
   ab_test_id?: string;
-  // Split test's variant label that served the request.
-  split_test_assignment?: string;
-  // Split test's slug
-  split_test?: string;
-  // Integration's slug (attached to the variant) that served the request
-  integration?: string;
+  // Split test that served the request.
+  split_test?: SplitTest;
 };
 
 const TARGETING_DONE_KEY = "OPTABLE_TARGETING_DONE";
@@ -101,7 +102,7 @@ async function Targeting(config: ResolvedConfig, req: TargetingRequest): Promise
       abTest?.matcher_override?.length
     );
     // A held-out visitor must not keep previously cached EIDs.
-    const heldOut = response.split_test_assignment === SPLIT_TEST_CONTROL;
+    const heldOut = response.split_test?.label === SPLIT_TEST_CONTROL;
     if (heldOut) {
       ls.clearTargeting();
       try {
@@ -249,4 +250,4 @@ function TargetingKeyValues(tdata: TargetingResponse | null): TargetingKeyValues
 
 export { Targeting, TargetingFromCache, TargetingClearCache, PrebidORTB2, TargetingKeyValues };
 export default Targeting;
-export type { TargetingResponse, TargetingRequest, MatcherOverride };
+export type { TargetingResponse, TargetingRequest, MatcherOverride, SplitTest };

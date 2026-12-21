@@ -2,6 +2,7 @@
 /* eslint-disable no-console */
 import type { WitnessProperties } from "../../edge/witness";
 import type OptableSDK from "../../sdk";
+import type { SplitTest } from "../../edge/targeting";
 import { buildRequest } from "../../core/network";
 import { getTrafficSource } from "../../core/traffic-source";
 import { generateTargetingKeys } from "../../core/storage-keys";
@@ -209,11 +210,11 @@ class OptablePrebidAnalytics {
   }
 
   /**
-   * Stamp the split test label from the cached targeting response on each bid
-   * as `ortb2Imp.ext.optable.splitTestAssignment`, with the split test's and
-   * integration's slugs as `splitTest` and `integration`. These replace a label already
-   * on the bid, since the response's variant is the one that served the visitor. Bids are
-   * left untouched when the response carries no label.
+   * Stamp the split test from the cached targeting response on each bid as
+   * `ortb2Imp.ext.optable.splitTest`, copied whole so fields the edge adds
+   * later are forwarded too. It replaces a `splitTestAssignment` label already
+   * on the bid, since the response's variant is the one that served the
+   * visitor. Bids are left untouched when the response carries no label.
    * @param event - The raw Prebid auctionEnd event object.
    */
   private stampSplitTestAssignment(event: { bidderRequests?: any[] }): void {
@@ -223,19 +224,16 @@ class OptablePrebidAnalytics {
     } catch {
       return;
     }
-    const assignment = cached?.split_test_assignment;
-    if (!assignment) return;
     const splitTest = cached?.split_test;
-    const integration = cached?.integration;
+    if (!splitTest?.label) return;
 
     (event?.bidderRequests || []).forEach((br: any) => {
       (br.bids || []).forEach((b: any) => {
         b.ortb2Imp = b.ortb2Imp || {};
         b.ortb2Imp.ext = b.ortb2Imp.ext || {};
         b.ortb2Imp.ext.optable = b.ortb2Imp.ext.optable || {};
-        b.ortb2Imp.ext.optable.splitTestAssignment = assignment;
-        b.ortb2Imp.ext.optable.splitTest = splitTest;
-        b.ortb2Imp.ext.optable.integration = integration;
+        delete b.ortb2Imp.ext.optable.splitTestAssignment;
+        b.ortb2Imp.ext.optable.splitTest = { ...splitTest };
       });
     });
   }
@@ -581,7 +579,7 @@ class OptablePrebidAnalytics {
             src: string;
             floorData?: { floorMin: number };
             ortb2Imp?: {
-              ext?: { optable?: { splitTestAssignment?: string; splitTest?: string; integration?: string } };
+              ext?: { optable?: { splitTestAssignment?: string; splitTest?: SplitTest } };
             };
           }) => ({
             bidId: b.bidId,
@@ -593,7 +591,6 @@ class OptablePrebidAnalytics {
             floorMin: b.floorData?.floorMin,
             splitTestAssignment: b.ortb2Imp?.ext?.optable?.splitTestAssignment,
             splitTest: b.ortb2Imp?.ext?.optable?.splitTest,
-            integration: b.ortb2Imp?.ext?.optable?.integration,
             status: STATUS.REQUESTED,
           })
         ),
@@ -652,11 +649,9 @@ class OptablePrebidAnalytics {
           bid.size = `${bidReceived.width}x${bidReceived.height}`;
           bid.currency = bidReceived.currency;
           Object.assign(bid, getBidMeta(bidReceived));
-          const received = bidReceived.ortb2Imp?.ext?.optable;
-          if (received?.splitTestAssignment !== undefined) {
-            bid.splitTestAssignment = received.splitTestAssignment;
-            bid.splitTest = received.splitTest;
-            bid.integration = received.integration;
+          const receivedSplitTest = bidReceived.ortb2Imp?.ext?.optable?.splitTestAssignment;
+          if (receivedSplitTest !== undefined) {
+            bid.splitTestAssignment = receivedSplitTest;
           }
           if (request.status === STATUS.REQUESTED) request.status = STATUS.RECEIVED;
         }
