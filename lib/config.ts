@@ -64,6 +64,9 @@ type InitConfig = {
   initTargeting?: boolean;
   // (Defaults to 'optable_cache_targeting') Cache Key used to store 'targeting' response
   optableCacheTargeting?: string;
+  // (Defaults to 'OPTABLE_RESOLVED') Key of the rolling EID cache, cleared for held-out split test visitors.
+  // Set it when the page passes a custom key to the RTD module, pubProvidedId or identifyAndTokenize.
+  resolvedCacheKey?: string;
   // AB test configuration to define testing configurations
   abTests?: ABTestConfig[];
   // Additional targeting signals to pass to the targeting call
@@ -100,6 +103,7 @@ type ResolvedConfig = {
   host: string;
   consent: Consent;
   optableCacheTargeting: string;
+  resolvedCacheKey?: string;
   node?: string;
   cookies: boolean;
   initPassport: boolean;
@@ -137,6 +141,7 @@ function getConfig(init: InitConfig): ResolvedConfig {
     host: init.host,
     site: init.site,
     optableCacheTargeting: init.optableCacheTargeting ?? "optable-cache:targeting",
+    resolvedCacheKey: init.resolvedCacheKey,
     cookies: init.cookies ?? DCN_DEFAULTS.cookies,
     initPassport: init.initPassport ?? DCN_DEFAULTS.initPassport,
     consent: DCN_DEFAULTS.consent,

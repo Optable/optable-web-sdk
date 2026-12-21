@@ -1,5 +1,6 @@
 import OptablePrebidAnalytics, { initPrebidAnalytics } from "./analytics";
 import type OptableSDK from "../../sdk";
+import { SPLIT_TEST_CONTROL } from "../../edge/targeting";
 import { generateTargetingKeys } from "../../core/storage-keys";
 import { resetFlags } from "../../core/flags";
 import { setURL } from "../../test/utils";
@@ -1296,6 +1297,103 @@ describe("OptablePrebidAnalytics", () => {
       analytics.clearData();
 
       expect(analytics["missedAuctionIds"].size).toBe(0);
+    });
+  });
+
+  describe("split test stamping", () => {
+    const auctionEnd = (bids: any[]) => ({ auctionId: "a1", bidderRequests: [{ bidderCode: "b", ortb2: {}, bids }] });
+    const withCache = (cached: any) =>
+      new OptablePrebidAnalytics({ ...mockOptableInstance, targetingFromCache: () => cached } as any);
+    const auctionEndHandler = (pbjs: any) =>
+      pbjs.onEvent.mock.calls.find(([name]: [string]) => name === "auctionEnd")[1];
+    const hooked = (cached: any) => {
+      analytics = withCache(cached);
+      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
+      const pbjs = { onEvent: jest.fn(), getEvents: () => [] };
+      analytics.setHooks(pbjs);
+      return auctionEndHandler(pbjs);
+    };
+
+    it.each([SPLIT_TEST_CONTROL, "production", "production2"])(
+      "stamps the split test with label %s on each bid",
+      (label) => {
+        const onAuctionEnd = hooked({ split_test: { label, slug: "st" } });
+
+        const event = auctionEnd([{ bidId: "1" }, { bidId: "2" }]);
+        onAuctionEnd(event);
+
+        event.bidderRequests[0].bids.forEach((b: any) => {
+          expect(b.ortb2Imp.ext.optable).toEqual({ splitTest: { label, slug: "st" } });
+        });
+      }
+    );
+
+    it("forwards fields the edge adds to the split test", () => {
+      const onAuctionEnd = hooked({ split_test: { label: "production", slug: "st", extra: "x" } });
+
+      const event = auctionEnd([{ bidId: "1" }]);
+      onAuctionEnd(event);
+
+      expect((event.bidderRequests[0].bids[0] as any).ortb2Imp.ext.optable.splitTest).toEqual({
+        label: "production",
+        slug: "st",
+        extra: "x",
+      });
+    });
+
+    it("stamps missed auctions replayed from getEvents", () => {
+      analytics = withCache({ split_test: { label: "production", slug: "st" } });
+      jest.spyOn(analytics, "trackAuctionEnd").mockImplementation(() => {});
+      const event = auctionEnd([{ bidId: "1" }]);
+      analytics.setHooks({ onEvent: jest.fn(), getEvents: () => [{ eventType: "auctionEnd", args: event }] });
+
+      expect((event.bidderRequests[0].bids[0] as any).ortb2Imp.ext.optable.splitTest.label).toBe("production");
+    });
+
+    it("replaces a splitTestAssignment label already on the bid", () => {
+      const onAuctionEnd = hooked({ split_test: { label: "production", slug: "st" } });
+
+      const event = auctionEnd([
+        { bidId: "1", ortb2Imp: { ext: { optable: { splitTestAssignment: SPLIT_TEST_CONTROL } } } },
+      ]);
+      onAuctionEnd(event);
+
+      expect(event.bidderRequests[0].bids[0].ortb2Imp.ext.optable).toEqual({
+        splitTest: { label: "production", slug: "st" },
+      });
+    });
+
+    it("keeps a label already on the bid when the response has none", () => {
+      const onAuctionEnd = hooked({});
+
+      const event = auctionEnd([{ bidId: "1", ortb2Imp: { ext: { optable: { splitTestAssignment: "production" } } } }]);
+      onAuctionEnd(event);
+
+      expect(event.bidderRequests[0].bids[0].ortb2Imp.ext.optable).toEqual({ splitTestAssignment: "production" });
+    });
+
+    it.each([null, {}, { split_test: { slug: "st" } }])("stamps nothing when the cache is %p", (cached) => {
+      const onAuctionEnd = hooked(cached);
+
+      const event = auctionEnd([{ bidId: "1" }]);
+      onAuctionEnd(event);
+
+      expect((event.bidderRequests[0].bids[0] as any).ortb2Imp).toBeUndefined();
+    });
+
+    it("sends the split test on bids[]", async () => {
+      const onAuctionEnd = hooked({ split_test: { label: "production2", slug: "st" } });
+
+      const event: any = {
+        ...auctionEnd([{ bidId: "1", adUnitCode: "ad1" }]),
+        bidsReceived: [],
+        noBids: [],
+      };
+      onAuctionEnd(event);
+      const payload = await analytics.toWitness(event, []);
+
+      expect(payload.bidderRequests[0].bids[0].splitTest).toEqual({ label: "production2", slug: "st" });
+      expect(payload.bidderRequests[0].bids[0].splitTestAssignment).toBeUndefined();
     });
   });
 

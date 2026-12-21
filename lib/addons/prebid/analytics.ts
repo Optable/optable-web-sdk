@@ -2,6 +2,7 @@
 /* eslint-disable no-console */
 import type { WitnessProperties } from "../../edge/witness";
 import type OptableSDK from "../../sdk";
+import type { SplitTest } from "../../edge/targeting";
 import { buildRequest } from "../../core/network";
 import { getTrafficSource } from "../../core/traffic-source";
 import { generateTargetingKeys } from "../../core/storage-keys";
@@ -209,6 +210,35 @@ class OptablePrebidAnalytics {
   }
 
   /**
+   * Stamp the split test from the cached targeting response on each bid as
+   * `ortb2Imp.ext.optable.splitTest`, copied whole so fields the edge adds
+   * later are forwarded too. It replaces a `splitTestAssignment` label already
+   * on the bid, since the response's variant is the one that served the
+   * visitor. Bids are left untouched when the response carries no label.
+   * @param event - The raw Prebid auctionEnd event object.
+   */
+  private stampSplitTestAssignment(event: { bidderRequests?: any[] }): void {
+    let cached: ReturnType<OptableSDK["targetingFromCache"]> | undefined;
+    try {
+      cached = this.optableInstance.targetingFromCache?.();
+    } catch {
+      return;
+    }
+    const splitTest = cached?.split_test;
+    if (!splitTest?.label) return;
+
+    (event?.bidderRequests || []).forEach((br: any) => {
+      (br.bids || []).forEach((b: any) => {
+        b.ortb2Imp = b.ortb2Imp || {};
+        b.ortb2Imp.ext = b.ortb2Imp.ext || {};
+        b.ortb2Imp.ext.optable = b.ortb2Imp.ext.optable || {};
+        delete b.ortb2Imp.ext.optable.splitTestAssignment;
+        b.ortb2Imp.ext.optable.splitTest = { ...splitTest };
+      });
+    });
+  }
+
+  /**
    * Attach listeners to a Prebid.js instance and process any missed events.
    * This will replay past `auctionEnd` and `bidWon` events and then register live handlers.
    * @param pbjs - The Prebid.js global instance (or equivalent) to hook into.
@@ -228,6 +258,7 @@ class OptablePrebidAnalytics {
           this.pendingTimeoutBids.set(bid.auctionId, existing);
         });
       } else if (event.eventType === "auctionEnd") {
+        this.stampSplitTestAssignment(event.args);
         this.missedAuctionIds.delete(event.args.auctionId);
         this.log(`auction ${event.args.auctionId} missed (completed before hook)`);
         try {
@@ -253,6 +284,7 @@ class OptablePrebidAnalytics {
     });
     pbjs.onEvent("auctionEnd", (event: any) => {
       this.log("auctionEnd event received");
+      this.stampSplitTestAssignment(event);
       const missed = this.missedAuctionIds.has(event.auctionId);
       if (missed) {
         this.missedAuctionIds.delete(event.auctionId);
@@ -546,7 +578,9 @@ class OptablePrebidAnalytics {
             transactionId: string;
             src: string;
             floorData?: { floorMin: number };
-            ortb2Imp?: { ext?: { optable?: { splitTestAssignment?: string } } };
+            ortb2Imp?: {
+              ext?: { optable?: { splitTestAssignment?: string; splitTest?: SplitTest } };
+            };
           }) => ({
             bidId: b.bidId,
             bidderRequestId,
@@ -556,6 +590,7 @@ class OptablePrebidAnalytics {
             src: b.src,
             floorMin: b.floorData?.floorMin,
             splitTestAssignment: b.ortb2Imp?.ext?.optable?.splitTestAssignment,
+            splitTest: b.ortb2Imp?.ext?.optable?.splitTest,
             status: STATUS.REQUESTED,
           })
         ),
