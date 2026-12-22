@@ -77,6 +77,7 @@ JavaScript SDK for integrating with an [Optable Data Connectivity Node (DCN)](ht
 - [GAM signal enrichment key-value](#gam-signal-enrichment-key-value)
 - [Other SDK methods](#other-sdk-methods)
 - [Demo Pages](#demo-pages)
+- [Pull Request Titles](#pull-request-titles)
 
 ## Installing
 
@@ -1769,3 +1770,28 @@ Note that using HTTP first-party cookies with a local instance of the demos page
 The [Optable Identity System](#optable-identity-system-ois) demo (`/vanilla/ois.html`, or `/vanilla/nocookies/ois.html`) covers both OIS identities: it explains why the `OPTABLE_OID` cookie identity is invisible to JavaScript, and shows the derived OIS ID the DCN returned, the `localStorage` key holding it, and the `X-Optable-OID` header sent and received on each call. It needs a DCN node with OIS ID derivation enabled, and only produces an ID for requests from a residential IP.
 
 The [npm demo](demos/npm) shows the SDK installed as a package and bundled with webpack; see its README to build it.
+
+## Pull Request Titles
+
+PR titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) with an optional scope, and a `!` after the type or scope for a breaking change:
+
+```
+type(scope): summary
+```
+
+Examples:
+
+```
+feat(targeting): store the ID5 signature and send it back as id5_signature
+fix(deps): force minimatch 11 to clear its security alerts
+ci(release): wait for the version on npm before moving the CDN aliases
+feat!: remove pageView() and initPageView
+```
+
+Types, closed list: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `ci`, `chore`.
+
+- Start the summary lowercase, in the imperative mood (`add`, not `adds` or `added`), with no trailing period.
+- Keep the whole title under 72 characters.
+- The scope is optional. Add it when it helps place the change, in one short lowercase word.
+- For a breaking change, add the `!` and tick "Breaking change" in the PR description.
+- Dependabot PRs keep the title Dependabot gives them.
