@@ -1,3 +1,5 @@
+<!-- Title: `type(scope): summary` (conventional commits), scope optional, `!` after the type or scope for a breaking change. ex: `fix(deps): force minimatch 11 to clear its security alerts`, `feat!: remove pageView() and initPageView`. Types: feat|fix|perf|refactor|test|docs|ci|chore -->
+
 ## Why
 
 <!-- What problem does this solve? Link Slack/Sentry/issue if relevant -->
